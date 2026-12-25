@@ -66,7 +66,8 @@ function layout() {
 
   const count = s.barStyle.startsWith('SEGMENTED') ? s.rounds : 1;
   const bar = $('bar');
-  if (bar.childElementCount !== count) {
+  if (bar.dataset.style !== s.barStyle || bar.childElementCount !== count) {
+    bar.dataset.style = s.barStyle;
     bar.replaceChildren(...Array.from({ length: count }, () => {
       const cell = document.createElement('div');
       cell.append(document.createElement('i'));
@@ -75,7 +76,7 @@ function layout() {
     bar.style.gap = `${Math.min(0.6, 22 / count)}vw`;
     bar.classList.toggle('many', count > 30);
 
-    const { slot, gap } = ringSlots(count);
+    const { slot, gap } = ringSlots();
     $('ring').replaceChildren(...['track', 'fill'].flatMap((kind) =>
       Array.from({ length: count }, (_, i) => {
         const arc = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
@@ -88,10 +89,11 @@ function layout() {
   }
 }
 
-/** Degrees per ring segment, and the gap between segments. */
-function ringSlots(count) {
-  const slot = 360 / count;
-  return { slot, gap: count === 1 ? 0 : Math.min(4, slot * 0.25) };
+/** Degrees per ring segment, and the gap between segments. The plain ring is one closed slot. */
+function ringSlots() {
+  if (snapshot.barStyle !== 'SEGMENTED_RING') return { slot: 360, gap: 0 };
+  const slot = 360 / snapshot.rounds;
+  return { slot, gap: Math.min(4, slot * 0.25) };
 }
 
 function setText(id, text) {
@@ -131,7 +133,7 @@ function draw() {
     });
   }
   if (s.barStyle.endsWith('RING')) {
-    const { slot, gap } = ringSlots(fractions.length);
+    const { slot, gap } = ringSlots();
     document.querySelectorAll('#ring .fill').forEach((arc, i) => {
       arc.style.strokeDasharray = `${(slot - gap) * fractions[i]} 360`;
     });
