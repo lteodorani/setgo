@@ -13,9 +13,13 @@ android {
     defaultConfig {
         applicationId = "com.emom.timer"
         minSdk = 26
-        targetSdk = 37
+        // From 37 on, Android blocks Cast discovery unless the app holds a local network permission.
+        targetSdk = 36
         versionCode = 1
         versionName = "1.0"
+
+        val castAppId = providers.gradleProperty("castAppId").getOrElse("")
+        buildConfigField("String", "CAST_APP_ID", "\"$castAppId\"")
     }
 
     buildFeatures {
@@ -42,6 +46,9 @@ dependencies {
     implementation(libs.datastore)
     implementation(libs.serialization.json)
     implementation(libs.coroutines.android)
+    implementation(libs.appcompat)
+    implementation(libs.mediarouter)
+    implementation(libs.cast.framework)
 
     testImplementation(libs.junit)
     testImplementation(libs.coroutines.test)

@@ -132,7 +132,7 @@ private fun TimerCard(
                 },
             )
             Text(
-                if (isActive) stringResource(R.string.in_progress)
+                if (isActive) stringResource(R.string.workout_in_progress)
                 else stringResource(R.string.total_minutes, timer.totalMinutes),
                 color = if (isActive) MaterialTheme.colorScheme.primary
                 else MaterialTheme.colorScheme.onSurfaceVariant,

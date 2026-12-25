@@ -1,0 +1,55 @@
+package com.emom.timer.cast
+
+import com.emom.timer.data.BarStyle
+import com.emom.timer.data.Settings
+import com.emom.timer.domain.Phase
+import com.emom.timer.domain.Status
+import com.emom.timer.domain.WorkoutState
+import com.emom.timer.ui.theme.formatHex
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+/** Everything the TV page needs to draw the workout. Keep in step with receiver/receiver.js. */
+@Serializable
+data class CastSnapshot(
+    val name: String,
+    val status: Status,
+    val elapsedMs: Long,
+    val totalMs: Long,
+    val rounds: Int,
+    val phases: List<PhaseInfo>,
+    val notes: List<String>,
+    val barStyle: BarStyle,
+    val colors: Colors,
+) {
+    @Serializable
+    data class PhaseInfo(val phase: Phase, val round: Int, val startMs: Long, val durationMs: Long)
+
+    @Serializable
+    data class Colors(val background: String, val text: String, val accent: String)
+
+    fun toJson(): String = Json.encodeToString(this)
+
+    companion object {
+        fun of(state: WorkoutState, settings: Settings, nowMs: Long): CastSnapshot {
+            val timeline = state.timeline
+            return CastSnapshot(
+                name = timeline.config.name,
+                status = state.status,
+                elapsedMs = state.elapsedAt(nowMs),
+                totalMs = timeline.totalMs,
+                rounds = timeline.config.rounds,
+                phases = timeline.segments.map {
+                    PhaseInfo(it.phase, it.round, it.startMs, it.durationMs)
+                },
+                notes = timeline.config.notes,
+                barStyle = settings.barStyle,
+                colors = Colors(
+                    formatHex(settings.colors.background),
+                    formatHex(settings.colors.text),
+                    formatHex(settings.colors.accent),
+                ),
+            )
+        }
+    }
+}

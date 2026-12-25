@@ -15,6 +15,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.emom.timer.cast.CastButton
 import com.emom.timer.data.Settings
 import com.emom.timer.domain.Status
 import com.emom.timer.domain.TimerConfig
@@ -70,6 +71,7 @@ fun AppNavigation(viewModel: AppViewModel, timers: List<TimerConfig>, settings: 
                 if (controller.state.value == null) timers.find { it.id == id }?.let(controller::load)
             }
             val toggle = rememberToggle(viewModel)
+            val castAvailable by viewModel.castAvailable.collectAsStateWithLifecycle()
             workout?.let { state ->
                 WorkoutScreen(
                     state = state,
@@ -83,6 +85,7 @@ fun AppNavigation(viewModel: AppViewModel, timers: List<TimerConfig>, settings: 
                         )
                     },
                     onBack = { nav.popBackStack("timers", false) },
+                    appBarActions = { if (castAvailable) CastButton() },
                 )
             }
         }

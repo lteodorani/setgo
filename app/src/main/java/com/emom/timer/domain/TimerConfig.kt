@@ -22,11 +22,13 @@ data class TimerConfig(
     fun normalized(): TimerConfig {
         val safeRounds = rounds.coerceIn(ROUNDS)
         return copy(
-            name = name.trim(),
+            name = name.trim().take(MAX_TEXT_LENGTH),
             intervalMinutes = intervalMinutes.coerceIn(INTERVAL_MINUTES),
             rounds = safeRounds,
             restMinutes = restMinutes.coerceIn(REST_MINUTES),
-            notes = notes.take(safeRounds).map(String::trim).dropLastWhile(String::isEmpty),
+            notes = notes.take(safeRounds)
+                .map { it.trim().take(MAX_TEXT_LENGTH) }
+                .dropLastWhile(String::isEmpty),
         )
     }
 
@@ -34,5 +36,8 @@ data class TimerConfig(
         val INTERVAL_MINUTES = 1..60
         val ROUNDS = 1..99
         val REST_MINUTES = 0..60
+
+        /** Keeps a full workout within the 64 KB limit of a Cast message. */
+        const val MAX_TEXT_LENGTH = 80
     }
 }

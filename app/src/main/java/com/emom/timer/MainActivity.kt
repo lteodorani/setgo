@@ -1,20 +1,21 @@
 package com.emom.timer
 
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.emom.timer.ui.AppNavigation
 import com.emom.timer.ui.AppViewModel
 import com.emom.timer.ui.theme.EmomTheme
 import com.emom.timer.ui.theme.luminance
 
-class MainActivity : ComponentActivity() {
+/** A FragmentActivity because the Cast device dialog requires one. */
+class MainActivity : FragmentActivity() {
     private val viewModel: AppViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {

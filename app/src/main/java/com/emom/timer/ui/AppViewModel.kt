@@ -14,6 +14,7 @@ import kotlinx.coroutines.launch
 class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application as EmomApp
     val controller = app.controller
+    val castAvailable = app.cast.available
 
     /** Null until loaded from disk. */
     val timers: StateFlow<List<TimerConfig>?> =
