@@ -71,16 +71,17 @@ function draw() {
   const progress = (elapsed - phase.startMs) / phase.durationMs;
   const resting = phase.phase === 'REST';
 
-  const labels = { READY: 'Ready', PAUSED: 'Paused', FINISHED: 'Done', RUNNING: resting ? 'Rest' : 'Work' };
-  setText('phase', labels[s.status]);
+  const labels = { READY: 'Ready', PAUSED: 'Paused', FINISHED: 'Finished!' };
+  const phases = { PREPARE: 'Get ready', WORK: 'Work', REST: 'Rest' };
+  setText('phase', labels[s.status] ?? phases[phase.phase]);
   setText('clock', formatSeconds(Math.ceil((phase.startMs + phase.durationMs - elapsed) / 1000)));
   setText('round', `${phase.round}/${s.rounds}`);
-  setText('elapsed', formatSeconds(Math.floor(elapsed / 1000)));
+  setText('elapsed', formatSeconds(Math.floor(Math.max(0, elapsed) / 1000)));
   setText('note', resting ? '' : s.notes[phase.round - 1] ?? '');
 
   const root = $('workout').classList;
   root.toggle('ring', s.barStyle === 'RING');
-  root.toggle('rest', resting && s.status === 'RUNNING');
+  root.toggle('rest', phase.phase !== 'WORK' && s.status === 'RUNNING');
   root.toggle('paused', s.status === 'PAUSED');
 
   if (s.barStyle === 'RING') {
@@ -105,12 +106,12 @@ requestAnimationFrame(tick);
 
 /**
  * Preview without a TV: index.html?demo, with optional parameters
- * style=linear|segmented|ring, status=running|paused|ready|finished, t=<elapsed ms>, rounds, rest.
+ * style=linear|segmented|ring, status=running|paused|ready|finished, t=<elapsed ms, from -10000>, rounds, rest.
  */
 function demo(params) {
   const rounds = Number(params.get('rounds') ?? 5);
   const restMs = Number(params.get('rest') ?? 1) * 60000;
-  const phases = [];
+  const phases = [{ phase: 'PREPARE', round: 1, startMs: -10000, durationMs: 10000 }];
   let startMs = 0;
   for (let round = 1; round <= rounds; round++) {
     phases.push({ phase: 'WORK', round, startMs, durationMs: 60000 });
