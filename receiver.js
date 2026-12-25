@@ -4,27 +4,45 @@
 // seconds. This page only advances the last snapshot with its own clock and draws it.
 
 const NAMESPACE = 'urn:x-cast:com.emom.timer';
+const LEAD_IN_MS = 10000;
 const $ = (id) => document.getElementById(id);
 
 let snapshot = null;
 let receivedAt = 0;
 
 function receive(message) {
+  if (message.status === 'IDLE') {
+    snapshot = null;
+    $('waiting').hidden = false;
+    $('workout').hidden = true;
+    return;
+  }
   const now = performance.now();
   // Small differences are network delay. Following them would make the clock stutter.
-  const drift = snapshot ? message.elapsedMs - elapsedAt(now) : Infinity;
   const sameRun = snapshot && snapshot.status === 'RUNNING' && message.status === 'RUNNING' &&
     snapshot.name === message.name && snapshot.totalMs === message.totalMs;
-  const elapsedMs = sameRun && Math.abs(drift) < 250 ? elapsedAt(now) : message.elapsedMs;
-  snapshot = { ...message, elapsedMs };
+  const drift = sameRun
+    ? (message.elapsedMs - message.leadInMs) - (elapsedAt(now) - leadInAt(now)) : Infinity;
+  const { elapsedMs, leadInMs } = Math.abs(drift) < 250
+    ? { elapsedMs: elapsedAt(now), leadInMs: leadInAt(now) } : message;
+  snapshot = { ...message, elapsedMs, leadInMs };
   receivedAt = now;
   layout();
   draw();
 }
 
+function sinceReceived(now) {
+  return snapshot.status === 'RUNNING' ? now - receivedAt : 0;
+}
+
+/** What is left of the countdown to get ready. Workout time stands still until it is over. */
+function leadInAt(now) {
+  return Math.max(0, snapshot.leadInMs - sinceReceived(now));
+}
+
 function elapsedAt(now) {
-  const running = snapshot.status === 'RUNNING' ? now - receivedAt : 0;
-  return Math.min(snapshot.elapsedMs + running, snapshot.totalMs);
+  const counted = Math.max(0, sinceReceived(now) - snapshot.leadInMs);
+  return Math.min(snapshot.elapsedMs + counted, snapshot.totalMs);
 }
 
 function formatSeconds(seconds) {
@@ -47,7 +65,7 @@ function layout() {
   $('name').textContent = s.name;
   $('total').textContent = `${Math.round(s.totalMs / 60000)} min`;
 
-  const count = s.barStyle === 'SEGMENTED' ? s.rounds : 1;
+  const count = s.barStyle.startsWith('SEGMENTED') ? s.rounds : 1;
   const bar = $('bar');
   if (bar.childElementCount !== count) {
     bar.replaceChildren(...Array.from({ length: count }, () => {
@@ -57,7 +75,24 @@ function layout() {
     }));
     bar.style.gap = `${Math.min(0.6, 22 / count)}vw`;
     bar.classList.toggle('many', count > 30);
+
+    const { slot, gap } = ringSlots(count);
+    $('ring').replaceChildren(...['track', 'fill'].flatMap((kind) =>
+      Array.from({ length: count }, (_, i) => {
+        const arc = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        const attributes = { class: kind, cx: 50, cy: 50, r: 47, pathLength: 360,
+          transform: `rotate(${-90 + i * slot + gap / 2} 50 50)` };
+        for (const [key, value] of Object.entries(attributes)) arc.setAttribute(key, value);
+        arc.style.strokeDasharray = `${slot - gap} 360`;
+        return arc;
+      })));
   }
+}
+
+/** Degrees per ring segment, and the gap between segments. */
+function ringSlots(count) {
+  const slot = 360 / count;
+  return { slot, gap: count === 1 ? 0 : Math.min(4, slot * 0.25) };
 }
 
 function setText(id, text) {
@@ -66,35 +101,45 @@ function setText(id, text) {
 
 function draw() {
   const s = snapshot;
-  const elapsed = elapsedAt(performance.now());
+  const now = performance.now();
+  const elapsed = elapsedAt(now);
+  const leadIn = leadInAt(now);
   const phase = s.phases.find((p) => elapsed < p.startMs + p.durationMs) ?? s.phases[s.phases.length - 1];
-  const progress = (elapsed - phase.startMs) / phase.durationMs;
-  const resting = phase.phase === 'REST';
+  const kind = leadIn > 0 ? 'PREPARE' : phase.phase;
+  const remaining = leadIn > 0 ? leadIn : phase.startMs + phase.durationMs - elapsed;
+  const progress = 1 - remaining / (leadIn > 0 ? LEAD_IN_MS : phase.durationMs);
 
-  const labels = { READY: 'Ready', PAUSED: 'Paused', FINISHED: 'Finished!' };
+  const statuses = { READY: 'Ready', PAUSED: 'Paused', FINISHED: 'Finished!' };
   const phases = { PREPARE: 'Get ready', WORK: 'Work', REST: 'Rest' };
-  setText('phase', labels[s.status] ?? phases[phase.phase]);
-  setText('clock', formatSeconds(Math.ceil((phase.startMs + phase.durationMs - elapsed) / 1000)));
+  setText('phase', statuses[s.status] ?? phases[kind]);
+  setText('clock', formatSeconds(Math.ceil(remaining / 1000)));
   setText('round', `${phase.round}/${s.rounds}`);
-  setText('elapsed', formatSeconds(Math.floor(Math.max(0, elapsed) / 1000)));
-  setText('note', resting ? '' : s.notes[phase.round - 1] ?? '');
+  setText('elapsed', formatSeconds(Math.floor(elapsed / 1000)));
+  setText('note', phase.phase === 'REST' ? '' : s.notes[phase.round - 1] ?? '');
 
   const root = $('workout').classList;
-  root.toggle('ring', s.barStyle === 'RING');
-  root.toggle('rest', phase.phase !== 'WORK' && s.status === 'RUNNING');
+  root.toggle('ring', s.barStyle.endsWith('RING'));
+  root.toggle('prepare', kind === 'PREPARE');
+  root.toggle('rest', kind === 'REST');
   root.toggle('paused', s.status === 'PAUSED');
 
-  if (s.barStyle === 'RING') {
-    document.querySelector('#ring .fill').style.strokeDasharray = `${progress} 1`;
-  } else if (s.barStyle === 'SEGMENTED') {
+  let fractions = [progress];
+  if (s.barStyle.startsWith('SEGMENTED')) {
     const starts = s.phases.filter((p) => p.phase === 'WORK').map((p) => p.startMs);
-    [...$('bar').children].forEach((cell, i) => {
+    fractions = starts.map((start, i) => {
       const end = starts[i + 1] ?? s.totalMs;
-      const fraction = Math.max(0, Math.min(1, (elapsed - starts[i]) / (end - starts[i])));
-      cell.firstChild.style.transform = `scaleX(${fraction})`;
+      return Math.max(0, Math.min(1, (elapsed - start) / (end - start)));
+    });
+  }
+  if (s.barStyle.endsWith('RING')) {
+    const { slot, gap } = ringSlots(fractions.length);
+    document.querySelectorAll('#ring .fill').forEach((arc, i) => {
+      arc.style.strokeDasharray = `${(slot - gap) * fractions[i]} 360`;
     });
   } else {
-    $('bar').firstChild.firstChild.style.transform = `scaleX(${progress})`;
+    [...$('bar').children].forEach((cell, i) => {
+      cell.firstChild.style.transform = `scaleX(${fractions[i]})`;
+    });
   }
 }
 
@@ -106,12 +151,12 @@ requestAnimationFrame(tick);
 
 /**
  * Preview without a TV: index.html?demo, with optional parameters
- * style=linear|segmented|ring, status=running|paused|ready|finished, t=<elapsed ms, from -10000>, rounds, rest.
+ * style=linear|segmented|ring|segmented_ring, status=running|paused|ready|finished, t=<elapsed ms>, lead=<countdown ms left>, rounds, rest.
  */
 function demo(params) {
   const rounds = Number(params.get('rounds') ?? 5);
   const restMs = Number(params.get('rest') ?? 1) * 60000;
-  const phases = [{ phase: 'PREPARE', round: 1, startMs: -10000, durationMs: 10000 }];
+  const phases = [];
   let startMs = 0;
   for (let round = 1; round <= rounds; round++) {
     phases.push({ phase: 'WORK', round, startMs, durationMs: 60000 });
@@ -125,12 +170,13 @@ function demo(params) {
     name: 'Demo workout',
     status: (params.get('status') ?? 'running').toUpperCase(),
     elapsedMs: Number(params.get('t') ?? 0),
+    leadInMs: Number(params.get('lead') ?? 0),
     totalMs: startMs,
     rounds,
     phases,
     notes: Array(rounds).fill('10 burpees + 15 squats'),
-    barStyle: (params.get('style') ?? 'linear').toUpperCase(),
-    colors: { background: '#000000', text: '#FFFFFF', accent: '#C6FF00' },
+    barStyle: (params.get('style') ?? 'ring').toUpperCase(),
+    colors: { background: '#000000', text: '#FFFFFF', accent: '#C6FF00', prepare: '#40C4FF' },
   });
 }
 
