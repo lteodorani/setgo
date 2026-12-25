@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
@@ -67,7 +68,7 @@ fun WorkoutScreen(
 ) {
     val running = state.status == Status.RUNNING
     KeepScreenOn(running)
-    val elapsed = rememberElapsed(state)
+    val now = rememberNow(state)
 
     Scaffold(
         topBar = { AppBar(state.timeline.config.name, onBack, appBarActions) },
@@ -79,13 +80,13 @@ fun WorkoutScreen(
                     horizontalArrangement = Arrangement.spacedBy(24.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    ClockArea(state, barStyle, elapsed, actions.toggle, Modifier.weight(1.4f).fillMaxHeight())
+                    ClockArea(state, barStyle, now, actions.toggle, Modifier.weight(1.4f).fillMaxHeight())
                     Column(
                         Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Hud(state, elapsed)
+                        Hud(state, now)
                         ResetButton(actions.reset)
                     }
                 }
@@ -95,8 +96,8 @@ fun WorkoutScreen(
                     verticalArrangement = Arrangement.spacedBy(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Hud(state, elapsed)
-                    ClockArea(state, barStyle, elapsed, actions.toggle, Modifier.weight(1f).fillMaxWidth())
+                    Hud(state, now)
+                    ClockArea(state, barStyle, now, actions.toggle, Modifier.weight(1f).fillMaxWidth())
                     ResetButton(actions.reset)
                 }
             }
@@ -104,13 +105,13 @@ fun WorkoutScreen(
     }
 }
 
-/** Elapsed workout time, refreshed every frame while running. */
+/** The current time, refreshed every frame while running. */
 @Composable
-private fun rememberElapsed(state: WorkoutState): State<Long> =
-    produceState(state.elapsedAt(SystemClock.elapsedRealtime()), state) {
-        value = state.elapsedAt(SystemClock.elapsedRealtime())
+private fun rememberNow(state: WorkoutState): State<Long> =
+    produceState(SystemClock.elapsedRealtime(), state) {
+        value = SystemClock.elapsedRealtime()
         while (state.status == Status.RUNNING) {
-            withFrameNanos { value = state.elapsedAt(SystemClock.elapsedRealtime()) }
+            withFrameNanos { value = SystemClock.elapsedRealtime() }
         }
     }
 
@@ -127,19 +128,19 @@ private fun KeepScreenOn(on: Boolean) {
 private fun ClockArea(
     state: WorkoutState,
     barStyle: BarStyle,
-    elapsed: State<Long>,
+    now: State<Long>,
     onTap: () -> Unit,
     modifier: Modifier,
 ) {
     val timeline = state.timeline
     val segment by remember(state) {
-        derivedStateOf { timeline.positionAt(elapsed.value).segment }
+        derivedStateOf { state.positionAt(now.value).segment }
     }
     val resting = segment.phase == Phase.REST
     val colors = MaterialTheme.colorScheme
-    val barColor = if (segment.phase == Phase.WORK) colors.primary else colors.onBackground
+    val barColor = phaseColor(segment.phase)
     val track = colors.surfaceVariant
-    val progress = { timeline.positionAt(elapsed.value).progress }
+    val progress = { state.positionAt(now.value).progress }
     val paused = state.status == Status.PAUSED
 
     val tapLabel = stringResource(
@@ -156,23 +157,25 @@ private fun ClockArea(
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (barStyle == BarStyle.RING) {
+        if (barStyle == BarStyle.RING || barStyle == BarStyle.SEGMENTED_RING) {
             BoxWithConstraints(Modifier.weight(1f, fill = false), Alignment.Center) {
                 val side = minOf(maxWidth, maxHeight)
-                RingProgress(barColor, track, Modifier.size(side).alpha(dimIf(paused)), progress)
+                val ring = Modifier.size(side).alpha(dimIf(paused))
+                if (barStyle == BarStyle.RING) RingProgress(barColor, track, ring, progress)
+                else SegmentedRingProgress(timeline, barColor, track, ring) { state.elapsedAt(now.value) }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     PhaseLabel(state.status, segment.phase)
-                    ClockText(state, elapsed, side * 0.76f, side * 0.4f, paused)
+                    ClockText(state, now, side * 0.76f, side * 0.4f, paused)
                 }
             }
         } else {
             PhaseLabel(state.status, segment.phase)
             BoxWithConstraints(Modifier.weight(1f, fill = false).fillMaxWidth(), Alignment.Center) {
-                ClockText(state, elapsed, maxWidth, maxHeight, paused)
+                ClockText(state, now, maxWidth, maxHeight, paused)
             }
             val bar = Modifier.fillMaxWidth().height(28.dp).alpha(dimIf(paused))
             if (barStyle == BarStyle.LINEAR) LinearProgress(barColor, track, bar, progress)
-            else SegmentedProgress(timeline, barColor, track, bar) { elapsed.value }
+            else SegmentedProgress(timeline, barColor, track, bar) { state.elapsedAt(now.value) }
         }
         Spacer(Modifier.height(16.dp))
         val note = timeline.config.noteFor(segment.round)
@@ -199,6 +202,13 @@ private fun ClockArea(
     }
 }
 
+@Composable
+private fun phaseColor(phase: Phase): Color = when (phase) {
+    Phase.PREPARE -> MaterialTheme.colorScheme.tertiary
+    Phase.WORK -> MaterialTheme.colorScheme.primary
+    Phase.REST -> MaterialTheme.colorScheme.onBackground
+}
+
 private fun dimIf(paused: Boolean) = if (paused) 0.4f else 1f
 
 @Composable
@@ -218,8 +228,7 @@ private fun PhaseLabel(status: Status, phase: Phase) {
         maxLines = 1,
         style = MaterialTheme.typography.headlineMedium,
         fontWeight = FontWeight.Bold,
-        color = if (status == Status.RUNNING && phase != Phase.WORK) MaterialTheme.colorScheme.onBackground
-        else MaterialTheme.colorScheme.primary,
+        color = if (status == Status.RUNNING) phaseColor(phase) else MaterialTheme.colorScheme.primary,
     )
 }
 
@@ -227,7 +236,7 @@ private fun PhaseLabel(status: Status, phase: Phase) {
 @Composable
 private fun ClockText(
     state: WorkoutState,
-    elapsed: State<Long>,
+    now: State<Long>,
     maxWidth: Dp,
     maxHeight: Dp,
     paused: Boolean,
@@ -235,8 +244,11 @@ private fun ClockText(
     val timeline = state.timeline
     val text by remember(state) {
         derivedStateOf {
-            formatSeconds(remainingSeconds(timeline.positionAt(elapsed.value).remainingMs))
+            formatSeconds(remainingSeconds(state.positionAt(now.value).remainingMs))
         }
+    }
+    val preparing by remember(state) {
+        derivedStateOf { state.positionAt(now.value).segment.phase == Phase.PREPARE }
     }
     val longest = remember(timeline) {
         formatSeconds(timeline.segments.maxOf { it.durationMs } / 1_000).length
@@ -246,6 +258,7 @@ private fun ClockText(
     Text(
         text,
         Modifier.alpha(dimIf(paused)),
+        color = if (preparing) phaseColor(Phase.PREPARE) else MaterialTheme.colorScheme.onBackground,
         maxLines = 1,
         softWrap = false,
         style = TextStyle(
@@ -258,12 +271,12 @@ private fun ClockText(
 }
 
 @Composable
-private fun Hud(state: WorkoutState, elapsed: State<Long>) {
+private fun Hud(state: WorkoutState, now: State<Long>) {
     val timeline = state.timeline
     val round by remember(state) {
-        derivedStateOf { timeline.positionAt(elapsed.value).segment.round }
+        derivedStateOf { state.positionAt(now.value).segment.round }
     }
-    val seconds by remember(state) { derivedStateOf { elapsed.value.coerceAtLeast(0) / 1_000 } }
+    val seconds by remember(state) { derivedStateOf { state.elapsedAt(now.value) / 1_000 } }
     Row(Modifier.fillMaxWidth()) {
         HudItem(stringResource(R.string.hud_round), "$round/${timeline.config.rounds}")
         HudItem(stringResource(R.string.hud_elapsed), formatSeconds(seconds))

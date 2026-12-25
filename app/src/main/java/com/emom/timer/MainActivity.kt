@@ -12,7 +12,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.emom.timer.ui.AppNavigation
 import com.emom.timer.ui.AppViewModel
 import com.emom.timer.ui.theme.EmomTheme
-import com.emom.timer.ui.theme.luminance
+import com.emom.timer.data.luminance
 
 /** A FragmentActivity because the Cast device dialog requires one. */
 class MainActivity : FragmentActivity() {

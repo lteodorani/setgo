@@ -5,7 +5,7 @@ import com.emom.timer.data.Settings
 import com.emom.timer.domain.Phase
 import com.emom.timer.domain.Status
 import com.emom.timer.domain.WorkoutState
-import com.emom.timer.ui.theme.formatHex
+import com.emom.timer.data.formatHex
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -15,6 +15,8 @@ data class CastSnapshot(
     val name: String,
     val status: Status,
     val elapsedMs: Long,
+    /** What is left of the countdown to get ready; elapsedMs stands still until it is over. */
+    val leadInMs: Long,
     val totalMs: Long,
     val rounds: Int,
     val phases: List<PhaseInfo>,
@@ -26,17 +28,21 @@ data class CastSnapshot(
     data class PhaseInfo(val phase: Phase, val round: Int, val startMs: Long, val durationMs: Long)
 
     @Serializable
-    data class Colors(val background: String, val text: String, val accent: String)
+    data class Colors(val background: String, val text: String, val accent: String, val prepare: String)
 
     fun toJson(): String = Json.encodeToString(this)
 
     companion object {
+        /** Sends the TV back to its waiting screen. */
+        const val IDLE_JSON = """{"status":"IDLE"}"""
+
         fun of(state: WorkoutState, settings: Settings, nowMs: Long): CastSnapshot {
             val timeline = state.timeline
             return CastSnapshot(
                 name = timeline.config.name,
                 status = state.status,
                 elapsedMs = state.elapsedAt(nowMs),
+                leadInMs = state.leadInAt(nowMs),
                 totalMs = timeline.totalMs,
                 rounds = timeline.config.rounds,
                 phases = timeline.segments.map {
@@ -48,6 +54,7 @@ data class CastSnapshot(
                     formatHex(settings.colors.background),
                     formatHex(settings.colors.text),
                     formatHex(settings.colors.accent),
+                    formatHex(settings.colors.prepare),
                 ),
             )
         }

@@ -27,6 +27,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun delete(id: String) {
+        controller.onTimerDeleted(id)
         viewModelScope.launch { app.timers.delete(id) }
     }
 

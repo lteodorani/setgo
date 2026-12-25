@@ -7,7 +7,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
@@ -29,15 +28,32 @@ fun SegmentedProgress(
     modifier: Modifier,
     elapsedMs: () -> Long,
 ) = Canvas(modifier) {
-    val rounds = timeline.config.rounds
     val elapsed = elapsedMs()
-    val slot = size.width / rounds
+    val slot = size.width / timeline.config.rounds
     val gap = minOf(4.dp.toPx(), slot * 0.25f)
+    for (round in 1..timeline.config.rounds) {
+        val x = (round - 1) * slot + gap / 2
+        bar(x, slot - gap, timeline.roundFraction(round, elapsed), color, track)
+    }
+}
+
+/** The same segments, arranged clockwise from the top. */
+@Composable
+fun SegmentedRingProgress(
+    timeline: WorkoutTimeline,
+    color: Color,
+    track: Color,
+    modifier: Modifier,
+    elapsedMs: () -> Long,
+) = Canvas(modifier) {
+    val elapsed = elapsedMs()
+    val rounds = timeline.config.rounds
+    val slot = 360f / rounds
+    val gap = if (rounds == 1) 0f else minOf(4f, slot * 0.25f)
     for (round in 1..rounds) {
-        val start = timeline.roundStartMs(round) ?: 0
-        val end = timeline.roundStartMs(round + 1) ?: timeline.totalMs
-        val fraction = ((elapsed - start).toFloat() / (end - start)).coerceIn(0f, 1f)
-        bar((round - 1) * slot + gap / 2, slot - gap, fraction, color, track)
+        val start = -90f + (round - 1) * slot + gap / 2
+        ringArc(track, start, slot - gap)
+        ringArc(color, start, (slot - gap) * timeline.roundFraction(round, elapsed))
     }
 }
 
@@ -45,16 +61,23 @@ fun SegmentedProgress(
 @Composable
 fun RingProgress(color: Color, track: Color, modifier: Modifier, progress: () -> Float) =
     Canvas(modifier) {
-        val stroke = size.minDimension * 0.05f
-        val diameter = size.minDimension - stroke
-        val topLeft = Offset((size.width - diameter) / 2, (size.height - diameter) / 2)
-        val arc = Size(diameter, diameter)
-        drawArc(track, 0f, 360f, false, topLeft, arc, style = Stroke(stroke))
-        drawArc(
-            color, -90f, 360f * progress(), false, topLeft, arc,
-            style = Stroke(stroke, cap = StrokeCap.Butt),
-        )
+        ringArc(track, 0f, 360f)
+        ringArc(color, -90f, 360f * progress())
     }
+
+private fun WorkoutTimeline.roundFraction(round: Int, elapsedMs: Long): Float {
+    val start = roundStartMs(round) ?: 0
+    val end = roundStartMs(round + 1) ?: totalMs
+    return ((elapsedMs - start).toFloat() / (end - start)).coerceIn(0f, 1f)
+}
+
+private fun DrawScope.ringArc(color: Color, startAngle: Float, sweep: Float) {
+    if (sweep <= 0) return
+    val stroke = size.minDimension * 0.05f
+    val diameter = size.minDimension - stroke
+    val topLeft = Offset((size.width - diameter) / 2, (size.height - diameter) / 2)
+    drawArc(color, startAngle, sweep, false, topLeft, Size(diameter, diameter), style = Stroke(stroke))
+}
 
 private fun DrawScope.bar(x: Float, width: Float, fraction: Float, color: Color, track: Color) {
     val radius = CornerRadius(minOf(width, size.height) / 4)

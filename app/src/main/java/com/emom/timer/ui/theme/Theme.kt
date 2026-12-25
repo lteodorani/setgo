@@ -7,8 +7,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import com.emom.timer.data.ThemeColors
-
-data class ThemePreset(val name: String, val colors: ThemeColors)
+import com.emom.timer.data.ThemePreset
+import com.emom.timer.data.luminance
+import com.emom.timer.data.readableOn
 
 val THEME_PRESETS = listOf(
     ThemePreset("Volt", ThemeColors()),
@@ -20,7 +21,7 @@ val THEME_PRESETS = listOf(
 
 fun rgb(value: Int): Color = Color(0xFF000000 or value.toLong())
 
-/** Derives the whole Material scheme from the three colours the user picks. */
+/** Derives the whole Material scheme from the colours the user picks. */
 @Composable
 fun EmomTheme(colors: ThemeColors, content: @Composable () -> Unit) {
     val background = rgb(colors.background)
@@ -40,8 +41,9 @@ fun EmomTheme(colors: ThemeColors, content: @Composable () -> Unit) {
             onSecondary = onAccent,
             secondaryContainer = raised(0.2f),
             onSecondaryContainer = text,
-            tertiary = accent,
-            onTertiary = onAccent,
+            // Used only for the countdown to get ready.
+            tertiary = rgb(colors.prepare),
+            onTertiary = rgb(readableOn(colors.prepare)),
             background = background,
             onBackground = text,
             surface = background,

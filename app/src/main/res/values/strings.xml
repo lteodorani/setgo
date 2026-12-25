@@ -38,6 +38,7 @@
     <string name="total_minutes">%1$d min total</string>
     <string name="delete_title">Delete “%1$s”?</string>
     <string name="delete_body">This can’t be undone.</string>
+    <string name="delete_active_body">Its workout is in progress and will stop. This can’t be undone.</string>
     <string name="replace_title">Stop the current workout?</string>
     <string name="replace_body">“%1$s” is still in progress.</string>
     <string name="replace_confirm">Stop and open</string>
@@ -61,11 +62,16 @@
     <string name="style_linear">Linear</string>
     <string name="style_segmented">Segmented</string>
     <string name="style_ring">Ring</string>
+    <string name="style_segmented_ring">Segmented ring</string>
     <string name="presets">Presets</string>
     <string name="custom_colors">Custom colours</string>
     <string name="color_background">Background</string>
     <string name="color_text">Text</string>
     <string name="color_accent">Accent</string>
+    <string name="color_prepare">Countdown</string>
+    <string name="save_preset">Save current colours as preset</string>
+    <string name="preset_replaces">Replaces your preset with this name.</string>
+    <string name="delete_preset">Delete preset %1$s</string>
     <string name="hue">Hue</string>
     <string name="saturation">Saturation</string>
     <string name="brightness">Brightness</string>

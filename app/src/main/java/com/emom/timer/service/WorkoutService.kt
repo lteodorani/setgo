@@ -111,7 +111,7 @@ class WorkoutService : LifecycleService() {
     }
 
     private fun WorkoutState.segmentNow() =
-        timeline.positionAt(elapsedAt(SystemClock.elapsedRealtime())).segment
+        positionAt(SystemClock.elapsedRealtime()).segment
 
     @SuppressLint("WakelockTimeout")
     private fun holdWakeLock(state: WorkoutState) {
@@ -141,7 +141,7 @@ class WorkoutService : LifecycleService() {
             )
         if (state == null) return builder.setContentTitle(getString(R.string.app_name)).build()
 
-        val position = state.timeline.positionAt(state.elapsedAt(SystemClock.elapsedRealtime()))
+        val position = state.positionAt(SystemClock.elapsedRealtime())
         val running = state.status == Status.RUNNING
         val phase = when {
             state.status == Status.FINISHED -> R.string.finished

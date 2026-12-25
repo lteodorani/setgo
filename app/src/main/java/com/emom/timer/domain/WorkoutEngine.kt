@@ -7,18 +7,39 @@ import kotlinx.coroutines.flow.asStateFlow
 enum class Status { READY, RUNNING, PAUSED, FINISHED }
 
 /**
- * Immutable snapshot. While running, elapsed time is derived from the clock, so readers can
- * compute it at any moment without the engine publishing ticks.
+ * Immutable snapshot. While running, all times are derived from the clock, so readers can compute
+ * them at any moment without the engine publishing ticks.
+ *
+ * A lead-in is a countdown to get ready. Workout time stands still until it is over.
  */
 data class WorkoutState(
     val timeline: WorkoutTimeline,
     val status: Status,
     private val baseElapsedMs: Long,
+    private val baseLeadInMs: Long,
     private val anchorMs: Long,
 ) {
+    private fun sinceAnchor(nowMs: Long): Long =
+        if (status == Status.RUNNING) (nowMs - anchorMs).coerceAtLeast(0) else 0
+
+    fun leadInAt(nowMs: Long): Long = (baseLeadInMs - sinceAnchor(nowMs)).coerceAtLeast(0)
+
     fun elapsedAt(nowMs: Long): Long {
-        val running = if (status == Status.RUNNING) nowMs - anchorMs else 0
-        return (baseElapsedMs + running).coerceIn(-WorkoutTimeline.PREPARE_MS, timeline.totalMs)
+        val counted = (sinceAnchor(nowMs) - baseLeadInMs).coerceAtLeast(0)
+        return (baseElapsedMs + counted).coerceIn(0, timeline.totalMs)
+    }
+
+    /** What to show: the lead-in while it lasts, otherwise the current work or rest. */
+    fun positionAt(nowMs: Long): Position {
+        val position = timeline.positionAt(elapsedAt(nowMs))
+        val leadIn = leadInAt(nowMs)
+        if (leadIn == 0L) return position
+        val segment = Segment(Phase.PREPARE, position.segment.round, 0, LEAD_IN_MS)
+        return Position(segment, LEAD_IN_MS - leadIn)
+    }
+
+    companion object {
+        const val LEAD_IN_MS = 10_000L
     }
 }
 
@@ -30,6 +51,9 @@ class WorkoutEngine(private val clock: () -> Long) {
     private var cues: List<TimedCue> = emptyList()
     private var nextCue = 0
 
+    /** Next lead-in beep, in seconds left; 0 when none remain. */
+    private var nextLeadInBeep = 0
+
     /** True while a phone call, rather than the user, is what paused the workout. */
     var pausedByCall = false
         private set
@@ -37,31 +61,45 @@ class WorkoutEngine(private val clock: () -> Long) {
     fun load(config: TimerConfig) {
         val timeline = WorkoutTimeline(config.normalized())
         cues = CueSchedule.forTimeline(timeline)
+        set(timeline, Status.READY, elapsedMs = 0)
         nextCue = 0
         pausedByCall = false
-        _state.value = WorkoutState(timeline, Status.READY, 0, clock())
     }
 
-    /** Starts with a countdown to get ready, or resumes from pause right away. */
+    /** Drops the workout altogether. */
+    fun unload() {
+        pausedByCall = false
+        _state.value = null
+    }
+
+    /** Starts with a lead-in, or resumes from pause right away. */
     fun start() {
         val s = _state.value ?: return
         when (s.status) {
-            Status.RUNNING -> Unit
-            Status.PAUSED -> set(s, Status.RUNNING, s.elapsedAt(clock()))
-            Status.READY, Status.FINISHED -> seek(s, Status.RUNNING, -WorkoutTimeline.PREPARE_MS)
+            Status.RUNNING -> return
+            Status.PAUSED -> {
+                val now = clock()
+                set(s.timeline, Status.RUNNING, s.elapsedAt(now), s.leadInAt(now))
+            }
+            Status.READY, Status.FINISHED -> {
+                nextCue = 0
+                startWithLeadIn(s.timeline, elapsedMs = 0)
+            }
         }
         pausedByCall = false
     }
 
     fun pause() {
         val s = _state.value ?: return
-        if (s.status == Status.RUNNING) set(s, Status.PAUSED, s.elapsedAt(clock()))
+        if (s.status != Status.RUNNING) return
+        val now = clock()
+        set(s.timeline, Status.PAUSED, s.elapsedAt(now), s.leadInAt(now))
     }
 
     fun reset() {
         val s = _state.value ?: return
         pausedByCall = false
-        seek(s, Status.READY, 0)
+        set(s.timeline, Status.READY, elapsedMs = 0)
     }
 
     fun onCallStarted() {
@@ -70,9 +108,12 @@ class WorkoutEngine(private val clock: () -> Long) {
         pause()
     }
 
-    /** Resumes only what the call paused, never a pause the user chose. */
+    /** Resumes, after a lead-in, only what the call paused; never a pause the user chose. */
     fun onCallEnded() {
-        if (pausedByCall) start()
+        val s = _state.value ?: return
+        if (!pausedByCall) return
+        pausedByCall = false
+        startWithLeadIn(s.timeline, s.elapsedAt(clock()))
     }
 
     /**
@@ -82,31 +123,50 @@ class WorkoutEngine(private val clock: () -> Long) {
     fun poll(): List<Cue> {
         val s = _state.value ?: return emptyList()
         if (s.status != Status.RUNNING) return emptyList()
-        val elapsed = s.elapsedAt(clock())
+        val now = clock()
         val due = mutableListOf<Cue>()
+
+        val leadIn = s.leadInAt(now)
+        while (nextLeadInBeep > 0 && leadIn <= nextLeadInBeep * 1_000L) {
+            val late = nextLeadInBeep * 1_000L - leadIn
+            if (late <= CUE_TOLERANCE_MS) due += Cue.Countdown(nextLeadInBeep)
+            nextLeadInBeep--
+        }
+        if (leadIn > 0) return due
+
+        val elapsed = s.elapsedAt(now)
         while (nextCue < cues.size && cues[nextCue].atMs <= elapsed) {
             val timed = cues[nextCue++]
             if (elapsed - timed.atMs <= CUE_TOLERANCE_MS) due += timed.cue
         }
-        if (elapsed >= s.timeline.totalMs) set(s, Status.FINISHED, s.timeline.totalMs)
+        if (elapsed >= s.timeline.totalMs) set(s.timeline, Status.FINISHED, s.timeline.totalMs)
         return due
     }
 
-    /** Time until [poll] next has something to do, or null when not running. */
+    /** Time until the next cue, end of lead-in or end of workout; null when not running. */
     fun millisToNextEvent(): Long? {
         val s = _state.value ?: return null
         if (s.status != Status.RUNNING) return null
+        val now = clock()
+        val leadIn = s.leadInAt(now)
+        if (nextLeadInBeep > 0) return (leadIn - nextLeadInBeep * 1_000L).coerceAtLeast(0)
+        if (leadIn > 0) return leadIn
         val next = cues.getOrNull(nextCue)?.atMs ?: s.timeline.totalMs
-        return (next - s.elapsedAt(clock())).coerceAtLeast(0)
+        return (next - s.elapsedAt(now)).coerceAtLeast(0)
     }
 
-    private fun seek(s: WorkoutState, status: Status, elapsedMs: Long) {
-        nextCue = cues.indexOfFirst { it.atMs >= elapsedMs }.let { if (it < 0) cues.size else it }
-        set(s, status, elapsedMs)
+    private fun startWithLeadIn(timeline: WorkoutTimeline, elapsedMs: Long) {
+        nextLeadInBeep = 3
+        set(timeline, Status.RUNNING, elapsedMs, WorkoutState.LEAD_IN_MS)
     }
 
-    private fun set(s: WorkoutState, status: Status, elapsedMs: Long) {
-        _state.value = WorkoutState(s.timeline, status, elapsedMs, clock())
+    private fun set(
+        timeline: WorkoutTimeline,
+        status: Status,
+        elapsedMs: Long,
+        leadInMs: Long = 0,
+    ) {
+        _state.value = WorkoutState(timeline, status, elapsedMs, leadInMs, clock())
     }
 
     companion object {

@@ -31,12 +31,13 @@ class CastSnapshotTest {
         assertEquals("Legs", text("name"))
         assertEquals("RUNNING", text("status"))
         assertEquals("70000", text("elapsedMs"))
+        assertEquals("0", text("leadInMs"))
         assertEquals("180000", text("totalMs"))
         assertEquals("2", text("rounds"))
         assertEquals("RING", text("barStyle"))
         assertEquals("10 squats", json.getValue("notes").jsonArray[0].jsonPrimitive.content)
         assertEquals("#C6FF00", json.getValue("colors").jsonObject.getValue("accent").jsonPrimitive.content)
-        val rest = json.getValue("phases").jsonArray[2].jsonObject
+        val rest = json.getValue("phases").jsonArray[1].jsonObject
         assertEquals("REST", rest.getValue("phase").jsonPrimitive.content)
         assertEquals("60000", rest.getValue("startMs").jsonPrimitive.content)
         assertEquals("60000", rest.getValue("durationMs").jsonPrimitive.content)

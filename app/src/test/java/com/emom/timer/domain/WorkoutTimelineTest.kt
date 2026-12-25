@@ -41,17 +41,9 @@ class WorkoutTimelineTest {
 
     @Test fun outOfRangeTimesAreClamped() {
         val t = timeline(1, 2)
-        assertEquals(10_000, t.positionAt(-99_999).remainingMs)
+        assertEquals(60_000, t.positionAt(-5).remainingMs)
         assertEquals(0, t.positionAt(999_999).remainingMs)
         assertEquals(1f, t.positionAt(999_999).progress, 0f)
-    }
-
-    @Test fun preparationComesBeforeZeroAndIsNotCounted() {
-        val t = timeline(1, 2)
-        assertEquals(120_000, t.totalMs)
-        assertEquals(Phase.PREPARE, t.positionAt(-1).segment.phase)
-        assertEquals(4_000, t.positionAt(-4_000).remainingMs)
-        assertEquals(0L, t.roundStartMs(1))
     }
 
     @Test fun roundStarts() {

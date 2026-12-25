@@ -20,7 +20,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 
 /**
@@ -56,18 +55,21 @@ class CastManager(
 
     /** Sends on every change, then keeps repeating so a TV that missed a message catches up. */
     private suspend fun mirror() {
-        combine(session, workout.filterNotNull(), settings, ::Triple)
+        combine(session, workout, settings, ::Triple)
             .collectLatest { (session, state, settings) ->
                 while (session != null) {
-                    send(session, CastSnapshot.of(state, settings, SystemClock.elapsedRealtime()))
+                    val message = state
+                        ?.let { CastSnapshot.of(it, settings, SystemClock.elapsedRealtime()).toJson() }
+                        ?: CastSnapshot.IDLE_JSON
+                    send(session, message)
                     delay(RESYNC_MS)
                 }
             }
     }
 
-    private fun send(session: CastSession, snapshot: CastSnapshot) {
+    private fun send(session: CastSession, message: String) {
         try {
-            session.sendMessage(NAMESPACE, snapshot.toJson()).setResultCallback { status ->
+            session.sendMessage(NAMESPACE, message).setResultCallback { status ->
                 if (!status.isSuccess) Log.w(TAG, "Message not delivered: $status")
             }
         } catch (e: IllegalStateException) {

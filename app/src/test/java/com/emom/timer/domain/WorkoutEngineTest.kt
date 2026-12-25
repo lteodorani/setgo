@@ -12,6 +12,7 @@ class WorkoutEngineTest {
         engine.load(TimerConfig("id", "t", interval, rounds, rest))
 
     private val elapsed get() = engine.state.value!!.elapsedAt(now)
+    private val leadIn get() = engine.state.value!!.leadInAt(now)
     private val status get() = engine.state.value!!.status
 
     /** Advances the way the service does: sleep until the next event, then poll. */
@@ -30,16 +31,16 @@ class WorkoutEngineTest {
     }
 
     /** Starts and sits through the countdown to get ready. */
-    private fun startRounds() {
+    private fun startRounds(firstCue: Cue = Cue.RoundStart(1)) {
         engine.start()
-        runFor(10_000)
+        assertEquals(firstCue, runFor(10_000).last())
     }
 
     @Test fun everyCueFiresExactlyOnceOverAWholeWorkout() {
         load(interval = 2, rounds = 3, rest = 1)
         val expected = CueSchedule.forTimeline(engine.state.value!!.timeline).map { it.cue }
-        engine.start()
-        assertEquals(expected, runFor(10 * 60_000))
+        startRounds(expected.first())
+        assertEquals(expected.drop(1), runFor(10 * 60_000))
         assertEquals(Status.FINISHED, status)
         assertEquals(8 * 60_000L, elapsed)
         assertNull(engine.millisToNextEvent())
@@ -74,7 +75,8 @@ class WorkoutEngineTest {
         now += 5_000
         assertEquals(0, elapsed)
         engine.start()
-        assertEquals(-10_000, elapsed)
+        assertEquals(0, elapsed)
+        assertEquals(10_000, leadIn)
         assertEquals(Cue.RoundStart(1), runFor(10_000).last())
     }
 
@@ -84,13 +86,15 @@ class WorkoutEngineTest {
         runFor(61_000)
         engine.start()
         assertEquals(Status.RUNNING, status)
-        assertEquals(-10_000, elapsed)
+        assertEquals(0, elapsed)
+        assertEquals(10_000, leadIn)
     }
 
     @Test fun startCountsDownBeforeRoundOne() {
         load()
         engine.start()
-        assertEquals(-10_000, elapsed)
+        assertEquals(0, elapsed)
+        assertEquals(10_000, leadIn)
         assertEquals(
             listOf(Cue.Countdown(3), Cue.Countdown(2), Cue.Countdown(1), Cue.RoundStart(1)),
             runFor(10_000),
@@ -105,7 +109,7 @@ class WorkoutEngineTest {
         assertEquals(Status.FINISHED, status)
     }
 
-    @Test fun callPausesAndItsEndResumes() {
+    @Test fun callPausesAndItsEndResumesAfterALeadIn() {
         load()
         startRounds()
         runFor(20_000)
@@ -114,7 +118,67 @@ class WorkoutEngineTest {
         now += 90_000
         engine.onCallEnded()
         assertEquals(Status.RUNNING, status)
+        assertEquals(Phase.PREPARE, engine.state.value!!.positionAt(now).segment.phase)
+        assertEquals(
+            listOf(Cue.Countdown(3), Cue.Countdown(2), Cue.Countdown(1)),
+            runFor(10_000),
+        )
         assertEquals(20_000, elapsed)
+        assertEquals(listOf(Cue.Midpoint), runFor(10_000))
+        assertEquals(30_000, elapsed)
+    }
+
+    /** The notification relies on this to stop showing the lead-in. */
+    @Test fun theEndOfALeadInIsAnEventEvenWithoutACue() {
+        load()
+        startRounds()
+        runFor(20_000)
+        engine.onCallStarted()
+        engine.onCallEnded()
+        runFor(9_500)
+        assertEquals(500L, engine.millisToNextEvent())
+    }
+
+    @Test fun callDuringALeadInStartsItOver() {
+        load()
+        engine.start()
+        runFor(8_000)
+        engine.onCallStarted()
+        engine.onCallEnded()
+        assertEquals(10_000, leadIn)
+        assertEquals(Cue.RoundStart(1), runFor(10_000).last())
+    }
+
+    @Test fun pausingALeadInKeepsItsRemainingTime() {
+        load()
+        engine.start()
+        runFor(7_500)
+        engine.pause()
+        now += 60_000
+        assertEquals(2_500, leadIn)
+        engine.start()
+        assertEquals(
+            listOf(Cue.Countdown(2), Cue.Countdown(1), Cue.RoundStart(1)),
+            runFor(2_500),
+        )
+    }
+
+    @Test fun resumingByHandHasNoLeadIn() {
+        load()
+        startRounds()
+        runFor(20_000)
+        engine.pause()
+        engine.start()
+        assertEquals(0, leadIn)
+    }
+
+    @Test fun unloadDropsTheWorkout() {
+        load()
+        startRounds()
+        engine.unload()
+        assertNull(engine.state.value)
+        assertNull(engine.millisToNextEvent())
+        assertEquals(emptyList<Cue>(), engine.poll())
     }
 
     @Test fun callEndLeavesAPauseTheUserChose() {

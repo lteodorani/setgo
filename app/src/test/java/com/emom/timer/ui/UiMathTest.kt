@@ -2,11 +2,11 @@ package com.emom.timer.ui
 
 import com.emom.timer.data.ThemeColors
 import com.emom.timer.ui.theme.THEME_PRESETS
-import com.emom.timer.ui.theme.contrastRatio
-import com.emom.timer.ui.theme.formatHex
-import com.emom.timer.ui.theme.isLowContrast
-import com.emom.timer.ui.theme.parseHex
-import com.emom.timer.ui.theme.readableOn
+import com.emom.timer.data.contrastRatio
+import com.emom.timer.data.formatHex
+import com.emom.timer.data.isLowContrast
+import com.emom.timer.data.parseHex
+import com.emom.timer.data.readableOn
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull

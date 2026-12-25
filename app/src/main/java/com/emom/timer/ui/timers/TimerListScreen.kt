@@ -9,14 +9,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import com.emom.timer.R
 import com.emom.timer.domain.TimerConfig
 import com.emom.timer.ui.AppBar
+import com.emom.timer.ui.Confirm
 import com.emom.timer.ui.IconAction
 
 @Composable
@@ -83,7 +82,9 @@ fun TimerListScreen(
     deleting?.let { timer ->
         Confirm(
             title = stringResource(R.string.delete_title, timer.name),
-            body = stringResource(R.string.delete_body),
+            body = stringResource(
+                if (timer.id == active?.id) R.string.delete_active_body else R.string.delete_body,
+            ),
             confirm = stringResource(R.string.delete),
             onConfirm = { onDelete(timer) },
             onDismiss = { deleting = null },
@@ -142,18 +143,3 @@ private fun TimerCard(
         IconAction(R.drawable.ic_delete, stringResource(R.string.delete), onDelete)
     }
 }
-
-@Composable
-private fun Confirm(
-    title: String,
-    body: String,
-    confirm: String,
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit,
-) = AlertDialog(
-    onDismissRequest = onDismiss,
-    title = { Text(title) },
-    text = { Text(body) },
-    confirmButton = { TextButton({ onDismiss(); onConfirm() }) { Text(confirm) } },
-    dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
-)

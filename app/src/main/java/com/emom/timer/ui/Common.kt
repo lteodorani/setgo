@@ -1,10 +1,12 @@
 package com.emom.timer.ui
 
 import androidx.annotation.DrawableRes
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.painterResource
@@ -29,4 +31,19 @@ fun AppBar(
         if (onBack != null) IconAction(R.drawable.ic_back, stringResource(R.string.back), onBack)
     },
     actions = { actions() },
+)
+
+@Composable
+fun Confirm(
+    title: String,
+    body: String,
+    confirm: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) = AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text(title) },
+    text = { Text(body) },
+    confirmButton = { TextButton({ onDismiss(); onConfirm() }) { Text(confirm) } },
+    dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
 )

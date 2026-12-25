@@ -1,6 +1,5 @@
-package com.emom.timer.ui.theme
+package com.emom.timer.data
 
-import com.emom.timer.data.ThemeColors
 import kotlin.math.pow
 
 /** WCAG contrast ratio (1 to 21) of two 0xRRGGBB colours. */
@@ -23,7 +22,20 @@ fun readableOn(rgb: Int): Int =
     if (contrastRatio(rgb, 0x000000) >= contrastRatio(rgb, 0xFFFFFF)) 0x000000 else 0xFFFFFF
 
 fun ThemeColors.isLowContrast(): Boolean =
-    contrastRatio(background, text) < 4.5 || contrastRatio(background, accent) < 3.0
+    contrastRatio(background, text) < 4.5 || contrastRatio(background, accent) < 3.0 ||
+        contrastRatio(background, prepare) < 3.0
+
+/** A countdown colour that suits [background] and stands apart from [text] and [accent]. */
+fun distinctPrepareColor(background: Int, text: Int, accent: Int): Int {
+    val candidates =
+        if (luminance(background) < 0.5) listOf(0xFF9100, 0x40C4FF) else listOf(0xC2410C, 0x0D47A1)
+    return candidates.maxBy { minOf(distance(it, text), distance(it, accent)) }
+}
+
+private fun distance(a: Int, b: Int): Int = listOf(16, 8, 0).sumOf { shift ->
+    val d = (a shr shift and 0xFF) - (b shr shift and 0xFF)
+    d * d
+}
 
 fun formatHex(rgb: Int): String = "#%06X".format(rgb and 0xFFFFFF)
 
