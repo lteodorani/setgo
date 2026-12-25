@@ -1,7 +1,6 @@
 package com.emom.timer.ui.workout
 
 import android.os.SystemClock
-import androidx.annotation.DrawableRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -57,8 +55,6 @@ import com.emom.timer.ui.remainingSeconds
 class WorkoutActions(
     val toggle: () -> Unit,
     val reset: () -> Unit,
-    val previous: () -> Unit,
-    val next: () -> Unit,
 )
 
 @Composable
@@ -90,7 +86,7 @@ fun WorkoutScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Hud(state, elapsed)
-                        Controls(state.status, actions)
+                        ResetButton(actions.reset)
                     }
                 }
             } else {
@@ -101,7 +97,7 @@ fun WorkoutScreen(
                 ) {
                     Hud(state, elapsed)
                     ClockArea(state, barStyle, elapsed, actions.toggle, Modifier.weight(1f).fillMaxWidth())
-                    Controls(state.status, actions)
+                    ResetButton(actions.reset)
                 }
             }
         }
@@ -141,7 +137,7 @@ private fun ClockArea(
     }
     val resting = segment.phase == Phase.REST
     val colors = MaterialTheme.colorScheme
-    val barColor = if (resting) colors.onBackground else colors.primary
+    val barColor = if (segment.phase == Phase.WORK) colors.primary else colors.onBackground
     val track = colors.surfaceVariant
     val progress = { timeline.positionAt(elapsed.value).progress }
     val paused = state.status == Status.PAUSED
@@ -210,14 +206,19 @@ private fun PhaseLabel(status: Status, phase: Phase) {
     val text = when (status) {
         Status.READY -> R.string.ready
         Status.PAUSED -> R.string.paused
-        Status.FINISHED -> R.string.done
-        Status.RUNNING -> if (phase == Phase.WORK) R.string.phase_work else R.string.phase_rest
+        Status.FINISHED -> R.string.finished
+        Status.RUNNING -> when (phase) {
+            Phase.PREPARE -> R.string.phase_prepare
+            Phase.WORK -> R.string.phase_work
+            Phase.REST -> R.string.phase_rest
+        }
     }
     Text(
         stringResource(text).uppercase(),
+        maxLines = 1,
         style = MaterialTheme.typography.headlineMedium,
         fontWeight = FontWeight.Bold,
-        color = if (status == Status.RUNNING && phase == Phase.REST) MaterialTheme.colorScheme.onBackground
+        color = if (status == Status.RUNNING && phase != Phase.WORK) MaterialTheme.colorScheme.onBackground
         else MaterialTheme.colorScheme.primary,
     )
 }
@@ -262,7 +263,7 @@ private fun Hud(state: WorkoutState, elapsed: State<Long>) {
     val round by remember(state) {
         derivedStateOf { timeline.positionAt(elapsed.value).segment.round }
     }
-    val seconds by remember(state) { derivedStateOf { elapsed.value / 1_000 } }
+    val seconds by remember(state) { derivedStateOf { elapsed.value.coerceAtLeast(0) / 1_000 } }
     Row(Modifier.fillMaxWidth()) {
         HudItem(stringResource(R.string.hud_round), "$round/${timeline.config.rounds}")
         HudItem(stringResource(R.string.hud_elapsed), formatSeconds(seconds))
@@ -286,29 +287,6 @@ private fun RowScope.HudItem(label: String, value: String) =
     }
 
 @Composable
-private fun Controls(status: Status, actions: WorkoutActions) = Column(
-    verticalArrangement = Arrangement.spacedBy(16.dp),
-    horizontalAlignment = Alignment.CenterHorizontally,
-) {
-    val active = status == Status.RUNNING || status == Status.PAUSED
-    Button(
-        if (active) actions.reset else actions.toggle,
-        Modifier.fillMaxWidth().height(56.dp),
-    ) {
-        Icon(painterResource(if (active) R.drawable.ic_stop else R.drawable.ic_play), null)
-        Text(
-            stringResource(if (active) R.string.stop else R.string.start),
-            Modifier.padding(start = 8.dp),
-            style = MaterialTheme.typography.titleMedium,
-        )
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-        Secondary(R.drawable.ic_previous, stringResource(R.string.previous_round), actions.previous)
-        Secondary(R.drawable.ic_reset, stringResource(R.string.reset), actions.reset)
-        Secondary(R.drawable.ic_next, stringResource(R.string.next_round), actions.next)
-    }
+private fun ResetButton(onClick: () -> Unit) = FilledTonalIconButton(onClick, Modifier.size(64.dp)) {
+    Icon(painterResource(R.drawable.ic_reset), stringResource(R.string.reset))
 }
-
-@Composable
-private fun Secondary(@DrawableRes icon: Int, label: String, onClick: () -> Unit) =
-    FilledTonalIconButton(onClick, Modifier.size(56.dp)) { Icon(painterResource(icon), label) }

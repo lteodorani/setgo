@@ -23,6 +23,7 @@ import com.emom.timer.domain.WorkoutState
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 /** Keeps the workout running, audible and controllable while the app is not visible. */
@@ -61,7 +62,13 @@ class WorkoutService : LifecycleService() {
             ACTION_TOGGLE -> controller.toggle()
             ACTION_STOP -> controller.reset()
         }
-        if (ticker == null) ticker = lifecycleScope.launch { run() }
+        if (ticker == null) {
+            ticker = lifecycleScope.launch { run() }
+            lifecycleScope.launch {
+                // Only changes matter: starting a workout while already on a call is deliberate.
+                callActive(this@WorkoutService).drop(1).collect(controller::onCallChanged)
+            }
+        }
         return Service.START_NOT_STICKY
     }
 
@@ -81,10 +88,16 @@ class WorkoutService : LifecycleService() {
                 }
             }
             Status.PAUSED -> {
-                releaseWakeLock()
+                // Stay awake through a call, so the workout resumes the moment it ends.
+                if (controller.pausedByCall) wakeLock.acquire(MAX_CALL_MS) else releaseWakeLock()
                 notifications.notify(NOTIFICATION_ID, notification(state))
             }
             else -> {
+                if (state?.status == Status.FINISHED) {
+                    notifications.notify(NOTIFICATION_ID, notification(state))
+                    // Android silences background apps without a service: let the last cue play.
+                    delay(LAST_CUE_MS)
+                }
                 releaseWakeLock()
                 ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
                 stopSelf()
@@ -131,9 +144,13 @@ class WorkoutService : LifecycleService() {
         val position = state.timeline.positionAt(state.elapsedAt(SystemClock.elapsedRealtime()))
         val running = state.status == Status.RUNNING
         val phase = when {
+            state.status == Status.FINISHED -> R.string.finished
             !running -> R.string.paused
-            position.segment.phase == Phase.WORK -> R.string.phase_work
-            else -> R.string.phase_rest
+            else -> when (position.segment.phase) {
+                Phase.PREPARE -> R.string.phase_prepare
+                Phase.WORK -> R.string.phase_work
+                Phase.REST -> R.string.phase_rest
+            }
         }
         val round = getString(
             R.string.round_of,
@@ -142,7 +159,8 @@ class WorkoutService : LifecycleService() {
         )
         builder.setContentTitle(state.timeline.config.name)
             .setContentText("$round · ${getString(phase)}")
-            .addAction(
+        if (state.status == Status.FINISHED) return builder.setShowWhen(false).build()
+        builder.addAction(
                 if (running) R.drawable.ic_pause else R.drawable.ic_play,
                 getString(if (running) R.string.pause else R.string.resume),
                 action(ACTION_TOGGLE),
@@ -168,6 +186,8 @@ class WorkoutService : LifecycleService() {
     private companion object {
         const val CHANNEL_ID = "workout"
         const val NOTIFICATION_ID = 1
+        const val LAST_CUE_MS = 4_000L
+        const val MAX_CALL_MS = 3 * 60 * 60_000L
         const val ACTION_TOGGLE = "com.emom.timer.TOGGLE"
         const val ACTION_STOP = "com.emom.timer.STOP"
     }

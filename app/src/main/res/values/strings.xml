@@ -13,13 +13,12 @@
     <string name="resume">Resume</string>
     <string name="stop">Stop</string>
     <string name="reset">Reset</string>
-    <string name="previous_round">Previous round</string>
-    <string name="next_round">Next round</string>
     <string name="paused">Paused</string>
+    <string name="phase_prepare">Get ready</string>
     <string name="phase_work">Work</string>
     <string name="phase_rest">Rest</string>
     <string name="ready">Ready</string>
-    <string name="done">Done</string>
+    <string name="finished">Finished!</string>
     <string name="round_of">Round %1$d/%2$d</string>
     <string name="tap_to_start">Tap the clock to start</string>
     <string name="tap_to_pause">Tap the clock to pause</string>

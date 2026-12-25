@@ -35,8 +35,10 @@ class WorkoutController(private val context: Context, private val cuePlayer: Cue
 
     fun pause() = engine.pause()
     fun reset() = engine.reset()
-    fun skipRound() = engine.skipRound()
-    fun previousRound() = engine.previousRound()
+
+    internal val pausedByCall: Boolean get() = engine.pausedByCall
+    internal fun onCallChanged(inCall: Boolean) =
+        if (inCall) engine.onCallStarted() else engine.onCallEnded()
 
     internal fun poll(): List<Cue> = engine.poll()
     internal fun millisToNextEvent(): Long? = engine.millisToNextEvent()

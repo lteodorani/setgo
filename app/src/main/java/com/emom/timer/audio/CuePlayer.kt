@@ -55,6 +55,7 @@ class CuePlayer(context: Context) {
         when (cue) {
             is Cue.RoundStart -> speak("Round ${cue.round}")
             Cue.TenSecondsLeft -> speak("10 seconds left")
+            Cue.Finished -> speak("Finished!")
             Cue.Midpoint, is Cue.Countdown -> if (acquireFocus(BEEP_FOCUS_MS)) beep.play()
         }
     }

@@ -26,7 +26,7 @@ class CastSnapshotTest {
     /** Field names and values here are what receiver.js reads. */
     @Test fun jsonMatchesWhatTheReceiverReads() {
         val config = TimerConfig("id", "Legs", 1, 2, 1, listOf("10 squats"))
-        val json = Json.parseToJsonElement(snapshot(config, 70_000).toJson()).jsonObject
+        val json = Json.parseToJsonElement(snapshot(config, 80_000).toJson()).jsonObject
         fun text(key: String) = json.getValue(key).jsonPrimitive.content
         assertEquals("Legs", text("name"))
         assertEquals("RUNNING", text("status"))
@@ -36,7 +36,7 @@ class CastSnapshotTest {
         assertEquals("RING", text("barStyle"))
         assertEquals("10 squats", json.getValue("notes").jsonArray[0].jsonPrimitive.content)
         assertEquals("#C6FF00", json.getValue("colors").jsonObject.getValue("accent").jsonPrimitive.content)
-        val rest = json.getValue("phases").jsonArray[1].jsonObject
+        val rest = json.getValue("phases").jsonArray[2].jsonObject
         assertEquals("REST", rest.getValue("phase").jsonPrimitive.content)
         assertEquals("60000", rest.getValue("startMs").jsonPrimitive.content)
         assertEquals("60000", rest.getValue("durationMs").jsonPrimitive.content)

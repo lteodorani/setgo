@@ -23,7 +23,9 @@ The app runs on Android 8.0 (API 26) and later.
 ## How a workout runs
 
 - Each round is one interval. Rest, if set, comes between rounds, never after the last: `total = rounds × interval + (rounds − 1) × rest`.
-- Next jumps to the next round, past any rest. Previous restarts the current round, or goes one back within its first 3 seconds.
+- Tap the clock to start, pause and resume. Reset goes back to the beginning.
+- Starting gives a 10-second countdown to get ready, which does not count towards the total. Resuming does not repeat it.
+- Answering a call pauses the workout and hanging up resumes it. Ringing alone does not pause it, and a pause you chose stays paused.
 
 | When | Cue |
 |---|---|
@@ -31,8 +33,9 @@ The app runs on Android 8.0 (API 26) and later.
 | Midpoint of the interval (30 s left for 1 min) | Beep |
 | 10 s left | Voice: "10 seconds left" |
 | 3, 2 and 1 s left | One beep each |
+| End of the last round | Voice: "Finished!" |
 
-Rest plays the 10 s and 3-2-1 cues only. Cues follow the media volume, briefly lower other audio, and are skipped when Android refuses audio focus, for example during a call. Without an English text-to-speech voice, a longer beep replaces the voice.
+Rest plays the 10 s and 3-2-1 cues only, and the countdown to get ready just the 3-2-1 beeps. Cues follow the media volume, briefly lower other audio, and are skipped when Android refuses audio focus, for example during a call. Without an English text-to-speech voice, a longer beep replaces the voice.
 
 ## Architecture
 

@@ -29,6 +29,12 @@ class WorkoutEngineTest {
         return out
     }
 
+    /** Starts and sits through the countdown to get ready. */
+    private fun startRounds() {
+        engine.start()
+        runFor(10_000)
+    }
+
     @Test fun everyCueFiresExactlyOnceOverAWholeWorkout() {
         load(interval = 2, rounds = 3, rest = 1)
         val expected = CueSchedule.forTimeline(engine.state.value!!.timeline).map { it.cue }
@@ -41,7 +47,7 @@ class WorkoutEngineTest {
 
     @Test fun pausedTimeDoesNotCount() {
         load()
-        engine.start()
+        startRounds()
         runFor(20_000)
         engine.pause()
         now += 100_000
@@ -54,70 +60,78 @@ class WorkoutEngineTest {
 
     @Test fun lateWakeUpDropsStaleCues() {
         load()
-        engine.start()
-        engine.poll()
+        startRounds()
         now += 59_100
         assertEquals(listOf(Cue.Countdown(1)), engine.poll())
     }
 
-    @Test fun skipJumpsPastRestAndAnnouncesTheRound() {
-        load(rest = 1)
-        engine.start()
-        runFor(10_000)
-        engine.skipRound()
-        assertEquals(120_000, elapsed)
-        assertEquals(listOf(Cue.RoundStart(2)), engine.poll())
-    }
-
-    @Test fun skipWhilePausedStaysPausedAndAnnouncesOnResume() {
-        load()
-        engine.start()
-        runFor(10_000)
-        engine.pause()
-        engine.skipRound()
-        assertEquals(Status.PAUSED, status)
-        engine.start()
-        assertEquals(listOf(Cue.RoundStart(2)), engine.poll())
-    }
-
-    @Test fun skippingTheLastRoundFinishes() {
-        load(rounds = 1)
-        engine.start()
-        engine.skipRound()
-        assertEquals(Status.FINISHED, status)
-        assertEquals(60_000, elapsed)
-    }
-
-    @Test fun previousRestartsRoundThenGoesBack() {
-        load()
-        engine.start()
-        runFor(80_000)
-        engine.previousRound()
-        assertEquals(60_000, elapsed)
-        engine.previousRound()
-        assertEquals(0, elapsed)
-        engine.previousRound()
-        assertEquals(0, elapsed)
-    }
-
     @Test fun resetReturnsToReadyAndReplaysCues() {
         load()
-        engine.start()
+        startRounds()
         runFor(70_000)
         engine.reset()
         assertEquals(Status.READY, status)
         now += 5_000
         assertEquals(0, elapsed)
         engine.start()
-        assertEquals(listOf(Cue.RoundStart(1)), engine.poll())
+        assertEquals(-10_000, elapsed)
+        assertEquals(Cue.RoundStart(1), runFor(10_000).last())
     }
 
     @Test fun startAfterFinishStartsOver() {
         load(rounds = 1)
-        engine.start()
+        startRounds()
         runFor(61_000)
         engine.start()
         assertEquals(Status.RUNNING, status)
+        assertEquals(-10_000, elapsed)
+    }
+
+    @Test fun startCountsDownBeforeRoundOne() {
+        load()
+        engine.start()
+        assertEquals(-10_000, elapsed)
+        assertEquals(
+            listOf(Cue.Countdown(3), Cue.Countdown(2), Cue.Countdown(1), Cue.RoundStart(1)),
+            runFor(10_000),
+        )
         assertEquals(0, elapsed)
+    }
+
+    @Test fun lastCueAnnouncesTheFinish() {
+        load(rounds = 1)
+        startRounds()
+        assertEquals(Cue.Finished, runFor(60_000).last())
+        assertEquals(Status.FINISHED, status)
+    }
+
+    @Test fun callPausesAndItsEndResumes() {
+        load()
+        startRounds()
+        runFor(20_000)
+        engine.onCallStarted()
+        assertEquals(Status.PAUSED, status)
+        now += 90_000
+        engine.onCallEnded()
+        assertEquals(Status.RUNNING, status)
+        assertEquals(20_000, elapsed)
+    }
+
+    @Test fun callEndLeavesAPauseTheUserChose() {
+        load()
+        startRounds()
+        engine.pause()
+        engine.onCallStarted()
+        engine.onCallEnded()
+        assertEquals(Status.PAUSED, status)
+    }
+
+    @Test fun callEndDoesNotUndoAResetDuringTheCall() {
+        load()
+        startRounds()
+        engine.onCallStarted()
+        engine.reset()
+        engine.onCallEnded()
+        assertEquals(Status.READY, status)
     }
 }

@@ -77,12 +77,7 @@ fun AppNavigation(viewModel: AppViewModel, timers: List<TimerConfig>, settings: 
                     state = state,
                     barStyle = settings.barStyle,
                     actions = remember(toggle) {
-                        WorkoutActions(
-                            toggle,
-                            controller::reset,
-                            controller::previousRound,
-                            controller::skipRound,
-                        )
+                        WorkoutActions(toggle, controller::reset)
                     },
                     onBack = { nav.popBackStack("timers", false) },
                     appBarActions = { if (castAvailable) CastButton() },

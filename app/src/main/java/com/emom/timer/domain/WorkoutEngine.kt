@@ -18,7 +18,7 @@ data class WorkoutState(
 ) {
     fun elapsedAt(nowMs: Long): Long {
         val running = if (status == Status.RUNNING) nowMs - anchorMs else 0
-        return (baseElapsedMs + running).coerceIn(0, timeline.totalMs)
+        return (baseElapsedMs + running).coerceIn(-WorkoutTimeline.PREPARE_MS, timeline.totalMs)
     }
 }
 
@@ -30,21 +30,27 @@ class WorkoutEngine(private val clock: () -> Long) {
     private var cues: List<TimedCue> = emptyList()
     private var nextCue = 0
 
+    /** True while a phone call, rather than the user, is what paused the workout. */
+    var pausedByCall = false
+        private set
+
     fun load(config: TimerConfig) {
         val timeline = WorkoutTimeline(config.normalized())
         cues = CueSchedule.forTimeline(timeline)
         nextCue = 0
+        pausedByCall = false
         _state.value = WorkoutState(timeline, Status.READY, 0, clock())
     }
 
-    /** Starts, or resumes from pause. A finished workout starts over. */
+    /** Starts with a countdown to get ready, or resumes from pause right away. */
     fun start() {
         val s = _state.value ?: return
         when (s.status) {
             Status.RUNNING -> Unit
-            Status.READY, Status.PAUSED -> set(s, Status.RUNNING, s.elapsedAt(clock()))
-            Status.FINISHED -> seek(s, Status.RUNNING, 0)
+            Status.PAUSED -> set(s, Status.RUNNING, s.elapsedAt(clock()))
+            Status.READY, Status.FINISHED -> seek(s, Status.RUNNING, -WorkoutTimeline.PREPARE_MS)
         }
+        pausedByCall = false
     }
 
     fun pause() {
@@ -54,30 +60,19 @@ class WorkoutEngine(private val clock: () -> Long) {
 
     fun reset() {
         val s = _state.value ?: return
+        pausedByCall = false
         seek(s, Status.READY, 0)
     }
 
-    /** Jumps to the next round, past any rest. Skipping the last round finishes the workout. */
-    fun skipRound() {
-        val s = _state.value ?: return
-        if (s.status == Status.FINISHED) return
-        val round = s.timeline.positionAt(s.elapsedAt(clock())).segment.round
-        val target = s.timeline.roundStartMs(round + 1)
-        if (target != null) seek(s, s.status, target)
-        else seek(s, Status.FINISHED, s.timeline.totalMs)
+    fun onCallStarted() {
+        if (_state.value?.status != Status.RUNNING) return
+        pausedByCall = true
+        pause()
     }
 
-    /** Restarts the current round, or goes one back when it has only just begun. */
-    fun previousRound() {
-        val s = _state.value ?: return
-        val elapsed = s.elapsedAt(clock())
-        val round = s.timeline.positionAt(elapsed).segment.round
-        val roundStart = s.timeline.roundStartMs(round) ?: 0
-        val target =
-            if (elapsed - roundStart > RESTART_THRESHOLD_MS) roundStart
-            else s.timeline.roundStartMs(round - 1) ?: 0
-        val status = if (s.status == Status.FINISHED) Status.PAUSED else s.status
-        seek(s, status, target)
+    /** Resumes only what the call paused, never a pause the user chose. */
+    fun onCallEnded() {
+        if (pausedByCall) start()
     }
 
     /**
@@ -116,6 +111,5 @@ class WorkoutEngine(private val clock: () -> Long) {
 
     companion object {
         const val CUE_TOLERANCE_MS = 700L
-        const val RESTART_THRESHOLD_MS = 3_000L
     }
 }

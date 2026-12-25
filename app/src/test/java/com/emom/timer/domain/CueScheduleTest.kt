@@ -9,12 +9,16 @@ class CueScheduleTest {
 
     @Test fun oneMinuteInterval() = assertEquals(
         listOf(
+            TimedCue(-3_000, Cue.Countdown(3)),
+            TimedCue(-2_000, Cue.Countdown(2)),
+            TimedCue(-1_000, Cue.Countdown(1)),
             TimedCue(0, Cue.RoundStart(1)),
             TimedCue(30_000, Cue.Midpoint),
             TimedCue(50_000, Cue.TenSecondsLeft),
             TimedCue(57_000, Cue.Countdown(3)),
             TimedCue(58_000, Cue.Countdown(2)),
             TimedCue(59_000, Cue.Countdown(1)),
+            TimedCue(60_000, Cue.Finished),
         ),
         cues(1),
     )
