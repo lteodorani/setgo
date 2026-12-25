@@ -20,8 +20,15 @@ class TimerConfigTest {
         assertEquals("", c.noteFor(3))
     }
 
+    /** Timers saved before the countdown was configurable keep the 10-second one everywhere. */
+    @Test fun olderTimersGetTheDefaultCountdown() {
+        val c = Json.decodeFromString<TimerConfig>("""{"id":"a","name":"Old"}""")
+        assertEquals(10, c.prepareSeconds)
+        assertEquals(listOf(true, true, true), listOf(c.prepareAtStart, c.prepareAfterPause, c.prepareAfterCall))
+    }
+
     @Test fun jsonRoundTrip() {
-        val c = TimerConfig("id", "E2MOM", 2, 8, 1, listOf("10 burpees", "15 squats"))
+        val c = TimerConfig("id", "E2MOM", 2, 8, 1, listOf("10 burpees", "15 squats"), 20, prepareAfterCall = false)
         assertEquals(c, Json.decodeFromString<TimerConfig>(Json.encodeToString(c)))
     }
 }

@@ -55,7 +55,7 @@ class WorkoutEngineTest {
         assertEquals(20_000, elapsed)
         assertEquals(emptyList<Cue>(), engine.poll())
         engine.start()
-        assertEquals(listOf(Cue.Midpoint), runFor(15_000))
+        assertEquals(Cue.Midpoint, runFor(25_000).last())
         assertEquals(35_000, elapsed)
     }
 
@@ -149,8 +149,51 @@ class WorkoutEngineTest {
         assertEquals(Cue.RoundStart(1), runFor(10_000).last())
     }
 
-    @Test fun pausingALeadInKeepsItsRemainingTime() {
+    @Test fun resumingByHandGivesALeadIn() {
         load()
+        startRounds()
+        runFor(20_000)
+        engine.pause()
+        engine.start()
+        assertEquals(10_000, leadIn)
+        runFor(10_000)
+        assertEquals(20_000, elapsed)
+    }
+
+    @Test fun leadInLengthComesFromTheTimer() {
+        engine.load(TimerConfig("id", "t", prepareSeconds = 25))
+        engine.start()
+        assertEquals(25_000, leadIn)
+        assertEquals(25_000, engine.state.value!!.positionAt(now).segment.durationMs)
+        assertEquals(emptyList<Cue>(), runFor(21_900))
+        assertEquals(Cue.RoundStart(1), runFor(3_100).last())
+    }
+
+    @Test fun eachLeadInCanBeTurnedOff() {
+        engine.load(TimerConfig("id", "t", prepareAtStart = false))
+        engine.start()
+        assertEquals(0, leadIn)
+        assertEquals(listOf(Cue.RoundStart(1)), engine.poll())
+
+        engine.load(TimerConfig("id", "t", prepareAfterPause = false))
+        startRounds()
+        engine.pause()
+        engine.start()
+        assertEquals(0, leadIn)
+        engine.onCallStarted()
+        engine.onCallEnded()
+        assertEquals(10_000, leadIn)
+
+        engine.load(TimerConfig("id", "t", prepareAfterCall = false))
+        startRounds()
+        engine.onCallStarted()
+        engine.onCallEnded()
+        assertEquals(Status.RUNNING, status)
+        assertEquals(0, leadIn)
+    }
+
+    @Test fun withoutANewLeadInAnInterruptedOneCarriesOn() {
+        engine.load(TimerConfig("id", "t", prepareAfterPause = false))
         engine.start()
         runFor(7_500)
         engine.pause()
@@ -163,13 +206,15 @@ class WorkoutEngineTest {
         )
     }
 
-    @Test fun resumingByHandHasNoLeadIn() {
-        load()
-        startRounds()
-        runFor(20_000)
+    @Test fun resetDuringALeadInLeavesNoBeepsBehind() {
+        engine.load(TimerConfig("id", "t", prepareAtStart = false))
+        engine.start()
+        runFor(5_000)
         engine.pause()
         engine.start()
-        assertEquals(0, leadIn)
+        engine.reset()
+        engine.start()
+        assertEquals(listOf(Cue.RoundStart(1)), engine.poll())
     }
 
     @Test fun unloadDropsTheWorkout() {

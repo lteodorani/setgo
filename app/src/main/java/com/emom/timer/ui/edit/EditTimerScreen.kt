@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.FilledTonalIconButton
@@ -14,6 +15,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -26,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.emom.timer.R
@@ -109,6 +112,24 @@ fun EditTimerScreen(
                 )
             }
             item {
+                Stepper(
+                    stringResource(R.string.prepare),
+                    draft.prepareSeconds,
+                    stringResource(R.string.seconds_value, draft.prepareSeconds),
+                    TimerConfig.PREPARE_SECONDS,
+                    step = 5,
+                ) { draft = draft.copy(prepareSeconds = it) }
+                Toggle(stringResource(R.string.prepare_at_start), draft.prepareAtStart) {
+                    draft = draft.copy(prepareAtStart = it)
+                }
+                Toggle(stringResource(R.string.prepare_after_pause), draft.prepareAfterPause) {
+                    draft = draft.copy(prepareAfterPause = it)
+                }
+                Toggle(stringResource(R.string.prepare_after_call), draft.prepareAfterCall) {
+                    draft = draft.copy(prepareAfterCall = it)
+                }
+            }
+            item {
                 TextButton({ showNotes = !showNotes }) {
                     Text(
                         stringResource(if (showNotes) R.string.notes_hide else R.string.notes_show),
@@ -144,10 +165,11 @@ private fun Stepper(
     value: Int,
     display: String,
     range: IntRange,
+    step: Int = 1,
     onChange: (Int) -> Unit,
 ) = Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
     Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-    FilledTonalIconButton({ onChange(value - 1) }, enabled = value > range.first) {
+    FilledTonalIconButton({ onChange((value - step).coerceIn(range)) }, enabled = value > range.first) {
         Icon(painterResource(R.drawable.ic_remove), stringResource(R.string.decrease, label))
     }
     Text(
@@ -156,7 +178,19 @@ private fun Stepper(
         style = MaterialTheme.typography.titleLarge,
         textAlign = TextAlign.Center,
     )
-    FilledTonalIconButton({ onChange(value + 1) }, enabled = value < range.last) {
+    FilledTonalIconButton({ onChange((value + step).coerceIn(range)) }, enabled = value < range.last) {
         Icon(painterResource(R.drawable.ic_add), stringResource(R.string.increase, label))
     }
+}
+
+@Composable
+private fun Toggle(label: String, checked: Boolean, onChange: (Boolean) -> Unit) = Row(
+    Modifier
+        .fillMaxWidth()
+        .toggleable(checked, role = Role.Switch, onValueChange = onChange)
+        .padding(start = 16.dp, top = 4.dp, bottom = 4.dp),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    Text(label, Modifier.weight(1f))
+    Switch(checked, onCheckedChange = null)
 }

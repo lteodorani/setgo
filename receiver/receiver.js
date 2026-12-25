@@ -4,7 +4,6 @@
 // seconds. This page only advances the last snapshot with its own clock and draws it.
 
 const NAMESPACE = 'urn:x-cast:com.emom.timer';
-const LEAD_IN_MS = 10000;
 const $ = (id) => document.getElementById(id);
 
 let snapshot = null;
@@ -107,7 +106,7 @@ function draw() {
   const phase = s.phases.find((p) => elapsed < p.startMs + p.durationMs) ?? s.phases[s.phases.length - 1];
   const kind = leadIn > 0 ? 'PREPARE' : phase.phase;
   const remaining = leadIn > 0 ? leadIn : phase.startMs + phase.durationMs - elapsed;
-  const progress = 1 - remaining / (leadIn > 0 ? LEAD_IN_MS : phase.durationMs);
+  const progress = 1 - remaining / (leadIn > 0 ? s.leadInTotalMs : phase.durationMs);
 
   const statuses = { READY: 'Ready', PAUSED: 'Paused', FINISHED: 'Finished!' };
   const phases = { PREPARE: 'Get ready', WORK: 'Work', REST: 'Rest' };
@@ -171,6 +170,7 @@ function demo(params) {
     status: (params.get('status') ?? 'running').toUpperCase(),
     elapsedMs: Number(params.get('t') ?? 0),
     leadInMs: Number(params.get('lead') ?? 0),
+    leadInTotalMs: 10000,
     totalMs: startMs,
     rounds,
     phases,

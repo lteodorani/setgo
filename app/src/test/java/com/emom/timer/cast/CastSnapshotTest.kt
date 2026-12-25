@@ -32,6 +32,7 @@ class CastSnapshotTest {
         assertEquals("RUNNING", text("status"))
         assertEquals("70000", text("elapsedMs"))
         assertEquals("0", text("leadInMs"))
+        assertEquals("10000", text("leadInTotalMs"))
         assertEquals("180000", text("totalMs"))
         assertEquals("2", text("rounds"))
         assertEquals("RING", text("barStyle"))

@@ -17,6 +17,7 @@ data class CastSnapshot(
     val elapsedMs: Long,
     /** What is left of the countdown to get ready; elapsedMs stands still until it is over. */
     val leadInMs: Long,
+    val leadInTotalMs: Long,
     val totalMs: Long,
     val rounds: Int,
     val phases: List<PhaseInfo>,
@@ -43,6 +44,7 @@ data class CastSnapshot(
                 status = state.status,
                 elapsedMs = state.elapsedAt(nowMs),
                 leadInMs = state.leadInAt(nowMs),
+                leadInTotalMs = timeline.config.prepareSeconds * 1_000L,
                 totalMs = timeline.totalMs,
                 rounds = timeline.config.rounds,
                 phases = timeline.segments.map {

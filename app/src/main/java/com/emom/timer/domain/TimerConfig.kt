@@ -11,6 +11,11 @@ data class TimerConfig(
     val restMinutes: Int = 0,
     /** Notes by round index; may be shorter than [rounds]. */
     val notes: List<String> = emptyList(),
+    /** Length of the countdown to get ready, and when it is given. */
+    val prepareSeconds: Int = 10,
+    val prepareAtStart: Boolean = true,
+    val prepareAfterPause: Boolean = true,
+    val prepareAfterCall: Boolean = true,
 ) {
     /** Rest sits between rounds, so there is none after the last one. */
     val totalMinutes: Int get() = rounds * intervalMinutes + (rounds - 1) * restMinutes
@@ -25,6 +30,7 @@ data class TimerConfig(
             name = name.trim().take(MAX_TEXT_LENGTH),
             intervalMinutes = intervalMinutes.coerceIn(INTERVAL_MINUTES),
             rounds = safeRounds,
+            prepareSeconds = prepareSeconds.coerceIn(PREPARE_SECONDS),
             restMinutes = restMinutes.coerceIn(REST_MINUTES),
             notes = notes.take(safeRounds)
                 .map { it.trim().take(MAX_TEXT_LENGTH) }
@@ -36,6 +42,7 @@ data class TimerConfig(
         val INTERVAL_MINUTES = 1..60
         val ROUNDS = 1..99
         val REST_MINUTES = 0..60
+        val PREPARE_SECONDS = 5..60
 
         /** Keeps a full workout within the 64 KB limit of a Cast message. */
         const val MAX_TEXT_LENGTH = 80

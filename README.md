@@ -24,9 +24,9 @@ The app runs on Android 8.0 (API 26) and later.
 
 - Each round is one interval. Rest, if set, comes between rounds, never after the last: `total = rounds × interval + (rounds − 1) × rest`.
 - Tap the clock to start, pause and resume. Reset goes back to the beginning.
-- Starting gives a 10-second countdown to get ready, which does not count towards the total. Resuming by hand does not repeat it.
+- A countdown to get ready runs at the start, after a pause and after a call. Each timer sets its length (10 seconds by default) and which of the three it applies to. It does not count towards the total.
 - Deleting a saved timer also stops a workout in progress that was started from it.
-- Answering a call pauses the workout and hanging up resumes it after another 10-second countdown. Ringing alone does not pause it, and a pause you chose stays paused.
+- Answering a call pauses the workout and hanging up resumes it. Ringing alone does not pause it, and a pause you chose stays paused.
 
 | When | Cue |
 |---|---|
