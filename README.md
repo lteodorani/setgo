@@ -1,0 +1,64 @@
+# EMOM
+
+A native Android clock for EMOM (Every Minute On the Minute) workouts: saved timers, voice and beep cues that keep working with the screen off, custom colours, and optional casting to a TV.
+
+## Build
+
+Requirements: JDK 17 and an Android SDK with platform 37.2. Tell Gradle where the SDK is in `local.properties` (not committed):
+
+```
+sdk.dir=/path/to/android-sdk
+```
+
+```sh
+export JAVA_HOME=/path/to/jdk-17
+./gradlew assembleDebug        # app/build/outputs/apk/debug/app-debug.apk
+./gradlew installDebug         # install on a connected device
+./gradlew testDebugUnitTest    # unit tests
+./gradlew lintDebug
+```
+
+The app runs on Android 8.0 (API 26) and later.
+
+## How a workout runs
+
+- Each round is one interval. Rest, if set, comes between rounds, never after the last: `total = rounds × interval + (rounds − 1) × rest`.
+- Next jumps to the next round, past any rest. Previous restarts the current round, or goes one back within its first 3 seconds.
+
+| When | Cue |
+|---|---|
+| Round starts | Voice: "Round N" |
+| Midpoint of the interval (30 s left for 1 min) | Beep |
+| 10 s left | Voice: "10 seconds left" |
+| 3, 2 and 1 s left | One beep each |
+
+Rest plays the 10 s and 3-2-1 cues only. Cues follow the media volume, briefly lower other audio, and are skipped when Android refuses audio focus, for example during a call. Without an English text-to-speech voice, a longer beep replaces the voice.
+
+## Architecture
+
+One Gradle module, Kotlin and Jetpack Compose, under `app/src/main/java/com/emom/timer/`:
+
+| Package | Role |
+|---|---|
+| `domain` | Pure Kotlin. `WorkoutTimeline` maps time to rounds and phases, `CueSchedule` lists every cue, `WorkoutEngine` is the state machine |
+| `data` | Timers and settings as JSON files in DataStore |
+| `audio` | `CuePlayer`: generated beeps, text-to-speech, audio focus |
+| `service` | `WorkoutController` owns the current workout; `WorkoutService` is the foreground service that plays cues |
+| `cast` | Sends the workout to the TV |
+| `ui` | Compose screens and theme |
+
+- **Time is computed, not counted.** Position always comes from `SystemClock.elapsedRealtime()`, so a slow frame or late wake-up cannot make the clock drift. Cues more than 0.7 s late are dropped rather than played in a burst.
+- **One owner.** The engine's `StateFlow` is the only workout state. The screen, notification, service and TV all read it, so rotation or leaving the app changes nothing.
+- **Background audio.** A `mediaPlayback` foreground service, started while the app is visible, plus a partial wake lock while running.
+- **`targetSdk` is 36.** From 37 on, Android blocks Cast discovery unless the app holds a local network permission. Handle that before raising it.
+
+## Showing the clock on a TV
+
+The phone stays the controller and plays all sounds. The TV must support Google Cast; any other TV with HDMI needs a Chromecast or Google TV dongle. The Cast button is hidden until this one-time setup is done:
+
+1. Host the `receiver/` folder on any public HTTPS site.
+2. Register in the [Google Cast SDK Developer Console](https://cast.google.com/publish) (one-time fee) and add a **Custom Receiver** with the URL of the hosted `index.html`.
+3. Until the receiver is published, also register your Cast device's serial number there, then restart the device.
+4. Put the receiver's app ID in `gradle.properties` as `castAppId=XXXXXXXX` and rebuild.
+
+To preview the TV page, open `receiver/index.html?demo` in a desktop browser. The options are listed above `demo()` in `receiver/receiver.js`.
