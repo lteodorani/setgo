@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EMOM on TV</title>
+  <link rel="stylesheet" href="receiver.css">
+</head>
+<body>
+  <main id="waiting">
+    <h1>EMOM</h1>
+    <p>Pick a timer on your phone</p>
+  </main>
+  <main id="workout" hidden>
+    <header>
+      <div id="name"></div>
+      <dl>
+        <div><dt>Round</dt><dd id="round"></dd></div>
+        <div><dt>Elapsed</dt><dd id="elapsed"></dd></div>
+        <div><dt>Total</dt><dd id="total"></dd></div>
+      </dl>
+    </header>
+    <section id="stage">
+      <svg id="ring" viewBox="0 0 100 100" aria-hidden="true">
+        <circle class="track" cx="50" cy="50" r="47"></circle>
+        <circle class="fill" cx="50" cy="50" r="47" pathLength="1" transform="rotate(-90 50 50)"></circle>
+      </svg>
+      <div id="readout">
+        <div id="phase"></div>
+        <div id="clock"></div>
+      </div>
+    </section>
+    <div id="bar"></div>
+    <footer id="note"></footer>
+  </main>
+  <script src="//www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>
+  <script src="receiver.js"></script>
+</body>
+</html>
