@@ -34,7 +34,8 @@ data class WorkoutState(
         val position = timeline.positionAt(elapsedAt(nowMs))
         val leadIn = leadInAt(nowMs)
         if (leadIn == 0L) return position
-        val length = timeline.config.prepareSeconds * 1_000L
+        // The setting can be shortened while a lead-in is running.
+        val length = maxOf(timeline.config.prepareSeconds * 1_000L, leadIn)
         val segment = Segment(Phase.PREPARE, position.segment.round, 0, length)
         return Position(segment, length - leadIn)
     }
@@ -62,6 +63,22 @@ class WorkoutEngine(private val clock: () -> Long) {
         nextCue = 0
         nextLeadInBeep = 0
         pausedByCall = false
+    }
+
+    /**
+     * Applies an edit of the loaded timer. A workout in progress keeps its schedule: if the edit
+     * changes that, the edit waits for the next start.
+     */
+    fun update(config: TimerConfig) {
+        val s = _state.value ?: return
+        val clean = config.normalized()
+        if (clean.id != s.timeline.config.id) return
+        val active = s.status == Status.RUNNING || s.status == Status.PAUSED
+        when {
+            clean.hasSameSchedule(s.timeline.config) ->
+                _state.value = s.copy(timeline = WorkoutTimeline(clean))
+            !active -> load(clean)
+        }
     }
 
     /** Drops the workout altogether. */

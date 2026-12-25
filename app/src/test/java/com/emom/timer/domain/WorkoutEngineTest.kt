@@ -217,6 +217,35 @@ class WorkoutEngineTest {
         assertEquals(listOf(Cue.RoundStart(1)), engine.poll())
     }
 
+    @Test fun editingLooksAppliesToAWorkoutInProgress() {
+        val config = TimerConfig("id", "t", rounds = 3)
+        engine.load(config)
+        startRounds()
+        runFor(20_000)
+        engine.update(config.copy(name = "new", barStyle = BarStyle.SEGMENTED_RING))
+        assertEquals(BarStyle.SEGMENTED_RING, engine.state.value!!.timeline.config.barStyle)
+        assertEquals(Status.RUNNING, status)
+        assertEquals(20_000, elapsed)
+        assertEquals(listOf(Cue.Midpoint), runFor(10_000))
+    }
+
+    @Test fun editingTheScheduleWaitsWhileAWorkoutIsInProgress() {
+        val config = TimerConfig("id", "t", rounds = 3)
+        engine.load(config)
+        startRounds()
+        engine.update(config.copy(rounds = 5))
+        assertEquals(3, engine.state.value!!.timeline.config.rounds)
+        engine.reset()
+        engine.update(config.copy(rounds = 5))
+        assertEquals(5, engine.state.value!!.timeline.config.rounds)
+    }
+
+    @Test fun editingAnotherTimerChangesNothing() {
+        engine.load(TimerConfig("id", "t"))
+        engine.update(TimerConfig("other", "x"))
+        assertEquals("t", engine.state.value!!.timeline.config.name)
+    }
+
     @Test fun unloadDropsTheWorkout() {
         load()
         startRounds()

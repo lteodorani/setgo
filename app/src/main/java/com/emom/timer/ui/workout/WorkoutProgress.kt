@@ -49,7 +49,8 @@ fun SegmentedRingProgress(
     val elapsed = elapsedMs()
     val rounds = timeline.config.rounds
     val slot = 360f / rounds
-    val gap = if (rounds == 1) 0f else minOf(4f, slot * 0.25f)
+    // Even a single round keeps its gap, to tell this style from the plain ring.
+    val gap = minOf(4f, slot * 0.25f)
     for (round in 1..rounds) {
         val start = -90f + (round - 1) * slot + gap / 2
         ringArc(track, start, slot - gap)

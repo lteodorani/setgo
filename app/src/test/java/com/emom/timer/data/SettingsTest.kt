@@ -17,7 +17,7 @@ class SettingsTest {
     }
 
     @Test fun jsonRoundTrip() {
-        val s = Settings(ThemeColors(1, 2, 3, 4), BarStyle.SEGMENTED_RING).withPresetSaved("Mine")
+        val s = Settings(ThemeColors(1, 2, 3, 4)).withPresetSaved("Mine")
         assertEquals(s, Json.decodeFromString<Settings>(Json.encodeToString(s)))
     }
 

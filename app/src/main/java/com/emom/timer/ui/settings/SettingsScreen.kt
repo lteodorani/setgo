@@ -44,12 +44,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.emom.timer.R
-import com.emom.timer.data.BarStyle
 import com.emom.timer.data.Settings
 import com.emom.timer.data.ThemeColors
 import com.emom.timer.data.ThemePreset
-import com.emom.timer.domain.TimerConfig
-import com.emom.timer.domain.WorkoutTimeline
 import com.emom.timer.ui.AppBar
 import com.emom.timer.ui.Confirm
 import com.emom.timer.ui.theme.THEME_PRESETS
@@ -57,10 +54,6 @@ import com.emom.timer.data.formatHex
 import com.emom.timer.data.isLowContrast
 import com.emom.timer.data.parseHex
 import com.emom.timer.ui.theme.rgb
-import com.emom.timer.ui.workout.LinearProgress
-import com.emom.timer.ui.workout.RingProgress
-import com.emom.timer.ui.workout.SegmentedProgress
-import com.emom.timer.ui.workout.SegmentedRingProgress
 
 private enum class ColorSlot(val label: Int) {
     BACKGROUND(R.string.color_background),
@@ -114,18 +107,6 @@ fun SettingsScreen(
             Modifier.padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Heading(R.string.progress_style)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                BarStyle.entries.forEach { style ->
-                    FilterChip(
-                        selected = settings.barStyle == style,
-                        onClick = { onChange { it.copy(barStyle = style) } },
-                        label = { Text(stringResource(style.label)) },
-                    )
-                }
-            }
-            ProgressPreview(settings.barStyle)
-
             Heading(R.string.presets)
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -162,33 +143,8 @@ fun SettingsScreen(
     }
 }
 
-private val BarStyle.label: Int
-    get() = when (this) {
-        BarStyle.LINEAR -> R.string.style_linear
-        BarStyle.SEGMENTED -> R.string.style_segmented
-        BarStyle.RING -> R.string.style_ring
-        BarStyle.SEGMENTED_RING -> R.string.style_segmented_ring
-    }
-
 @Composable
 private fun Heading(text: Int) = Text(stringResource(text), style = MaterialTheme.typography.titleMedium)
-
-@Composable
-private fun ProgressPreview(style: BarStyle) {
-    val color = MaterialTheme.colorScheme.primary
-    val track = MaterialTheme.colorScheme.surfaceVariant
-    val sample = remember { WorkoutTimeline(TimerConfig("preview", "", rounds = 5)) }
-    val bar = Modifier.fillMaxWidth().height(24.dp)
-    Box(Modifier.fillMaxWidth().height(80.dp), Alignment.Center) {
-        when (style) {
-            BarStyle.LINEAR -> LinearProgress(color, track, bar) { 0.6f }
-            BarStyle.SEGMENTED -> SegmentedProgress(sample, color, track, bar) { 156_000 }
-            BarStyle.RING -> RingProgress(color, track, Modifier.size(80.dp)) { 0.6f }
-            BarStyle.SEGMENTED_RING ->
-                SegmentedRingProgress(sample, color, track, Modifier.size(80.dp)) { 156_000 }
-        }
-    }
-}
 
 @Composable
 private fun PresetSwatch(

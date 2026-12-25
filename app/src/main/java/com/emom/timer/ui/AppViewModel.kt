@@ -23,6 +23,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         app.settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     fun save(timer: TimerConfig) {
+        controller.onTimerSaved(timer)
         viewModelScope.launch { app.timers.save(timer) }
     }
 

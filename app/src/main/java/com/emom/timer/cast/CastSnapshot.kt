@@ -1,6 +1,6 @@
 package com.emom.timer.cast
 
-import com.emom.timer.data.BarStyle
+import com.emom.timer.domain.BarStyle
 import com.emom.timer.data.Settings
 import com.emom.timer.domain.Phase
 import com.emom.timer.domain.Status
@@ -44,14 +44,14 @@ data class CastSnapshot(
                 status = state.status,
                 elapsedMs = state.elapsedAt(nowMs),
                 leadInMs = state.leadInAt(nowMs),
-                leadInTotalMs = timeline.config.prepareSeconds * 1_000L,
+                leadInTotalMs = maxOf(timeline.config.prepareSeconds * 1_000L, state.leadInAt(nowMs)),
                 totalMs = timeline.totalMs,
                 rounds = timeline.config.rounds,
                 phases = timeline.segments.map {
                     PhaseInfo(it.phase, it.round, it.startMs, it.durationMs)
                 },
                 notes = timeline.config.notes,
-                barStyle = settings.barStyle,
+                barStyle = timeline.config.barStyle,
                 colors = Colors(
                     formatHex(settings.colors.background),
                     formatHex(settings.colors.text),

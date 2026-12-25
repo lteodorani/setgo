@@ -75,7 +75,6 @@ fun AppNavigation(viewModel: AppViewModel, timers: List<TimerConfig>, settings: 
             workout?.let { state ->
                 WorkoutScreen(
                     state = state,
-                    barStyle = settings.barStyle,
                     actions = remember(toggle) {
                         WorkoutActions(toggle, controller::reset)
                     },

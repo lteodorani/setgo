@@ -25,6 +25,7 @@ The app runs on Android 8.0 (API 26) and later.
 - Each round is one interval. Rest, if set, comes between rounds, never after the last: `total = rounds × interval + (rounds − 1) × rest`.
 - Tap the clock to start, pause and resume. Reset goes back to the beginning.
 - A countdown to get ready runs at the start, after a pause and after a call. Each timer sets its length (10 seconds by default) and which of the three it applies to. It does not count towards the total.
+- Each timer has its own progress style: ring, segmented ring (one segment per round), linear or segmented. Changing it, the name or the notes also updates a workout in progress; changes to interval, rounds or rest wait for the next start.
 - Deleting a saved timer also stops a workout in progress that was started from it.
 - Answering a call pauses the workout and hanging up resumes it. Ringing alone does not pause it, and a pause you chose stays paused.
 

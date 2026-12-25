@@ -1,6 +1,6 @@
 package com.emom.timer.cast
 
-import com.emom.timer.data.BarStyle
+import com.emom.timer.domain.BarStyle
 import com.emom.timer.data.Settings
 import com.emom.timer.domain.TimerConfig
 import com.emom.timer.domain.WorkoutEngine
@@ -20,12 +20,12 @@ class CastSnapshotTest {
         engine.load(config)
         engine.start()
         now += runMs
-        return CastSnapshot.of(engine.state.value!!, Settings(barStyle = BarStyle.RING), now)
+        return CastSnapshot.of(engine.state.value!!, Settings(), now)
     }
 
     /** Field names and values here are what receiver.js reads. */
     @Test fun jsonMatchesWhatTheReceiverReads() {
-        val config = TimerConfig("id", "Legs", 1, 2, 1, listOf("10 squats"))
+        val config = TimerConfig("id", "Legs", 1, 2, 1, listOf("10 squats"), barStyle = BarStyle.SEGMENTED_RING)
         val json = Json.parseToJsonElement(snapshot(config, 80_000).toJson()).jsonObject
         fun text(key: String) = json.getValue(key).jsonPrimitive.content
         assertEquals("Legs", text("name"))
@@ -35,7 +35,7 @@ class CastSnapshotTest {
         assertEquals("10000", text("leadInTotalMs"))
         assertEquals("180000", text("totalMs"))
         assertEquals("2", text("rounds"))
-        assertEquals("RING", text("barStyle"))
+        assertEquals("SEGMENTED_RING", text("barStyle"))
         assertEquals("10 squats", json.getValue("notes").jsonArray[0].jsonPrimitive.content)
         assertEquals("#C6FF00", json.getValue("colors").jsonObject.getValue("accent").jsonPrimitive.content)
         val rest = json.getValue("phases").jsonArray[1].jsonObject

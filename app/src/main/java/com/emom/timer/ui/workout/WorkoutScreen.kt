@@ -45,7 +45,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.emom.timer.R
-import com.emom.timer.data.BarStyle
+import com.emom.timer.domain.BarStyle
 import com.emom.timer.domain.Phase
 import com.emom.timer.domain.Status
 import com.emom.timer.domain.WorkoutState
@@ -61,7 +61,6 @@ class WorkoutActions(
 @Composable
 fun WorkoutScreen(
     state: WorkoutState,
-    barStyle: BarStyle,
     actions: WorkoutActions,
     onBack: () -> Unit,
     appBarActions: @Composable () -> Unit = {},
@@ -80,7 +79,7 @@ fun WorkoutScreen(
                     horizontalArrangement = Arrangement.spacedBy(24.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    ClockArea(state, barStyle, now, actions.toggle, Modifier.weight(1.4f).fillMaxHeight())
+                    ClockArea(state, now, actions.toggle, Modifier.weight(1.4f).fillMaxHeight())
                     Column(
                         Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -97,7 +96,7 @@ fun WorkoutScreen(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Hud(state, now)
-                    ClockArea(state, barStyle, now, actions.toggle, Modifier.weight(1f).fillMaxWidth())
+                    ClockArea(state, now, actions.toggle, Modifier.weight(1f).fillMaxWidth())
                     ResetButton(actions.reset)
                 }
             }
@@ -127,12 +126,12 @@ private fun KeepScreenOn(on: Boolean) {
 @Composable
 private fun ClockArea(
     state: WorkoutState,
-    barStyle: BarStyle,
     now: State<Long>,
     onTap: () -> Unit,
     modifier: Modifier,
 ) {
     val timeline = state.timeline
+    val barStyle = timeline.config.barStyle
     val segment by remember(state) {
         derivedStateOf { state.positionAt(now.value).segment }
     }

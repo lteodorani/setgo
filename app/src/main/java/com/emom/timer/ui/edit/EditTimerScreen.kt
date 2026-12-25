@@ -129,6 +129,7 @@ fun EditTimerScreen(
                     draft = draft.copy(prepareAfterCall = it)
                 }
             }
+            item { BarStylePicker(draft) { draft = draft.copy(barStyle = it) } }
             item {
                 TextButton({ showNotes = !showNotes }) {
                     Text(

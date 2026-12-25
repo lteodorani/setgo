@@ -2,6 +2,8 @@ package com.emom.timer.domain
 
 import kotlinx.serialization.Serializable
 
+enum class BarStyle { LINEAR, SEGMENTED, RING, SEGMENTED_RING }
+
 @Serializable
 data class TimerConfig(
     val id: String,
@@ -16,9 +18,14 @@ data class TimerConfig(
     val prepareAtStart: Boolean = true,
     val prepareAfterPause: Boolean = true,
     val prepareAfterCall: Boolean = true,
+    val barStyle: BarStyle = BarStyle.RING,
 ) {
     /** Rest sits between rounds, so there is none after the last one. */
     val totalMinutes: Int get() = rounds * intervalMinutes + (rounds - 1) * restMinutes
+
+    fun hasSameSchedule(other: TimerConfig): Boolean =
+        intervalMinutes == other.intervalMinutes && rounds == other.rounds &&
+            restMinutes == other.restMinutes
 
     /** [round] is 1-based. */
     fun noteFor(round: Int): String = notes.getOrNull(round - 1).orEmpty()

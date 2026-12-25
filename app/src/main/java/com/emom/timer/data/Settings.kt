@@ -2,8 +2,6 @@ package com.emom.timer.data
 
 import kotlinx.serialization.Serializable
 
-enum class BarStyle { LINEAR, SEGMENTED, RING, SEGMENTED_RING }
-
 /** Opaque colours as 0xRRGGBB. */
 @Serializable
 data class ThemeColors(
@@ -20,7 +18,6 @@ data class ThemePreset(val name: String, val colors: ThemeColors)
 @Serializable
 data class Settings(
     val colors: ThemeColors = ThemeColors(),
-    val barStyle: BarStyle = BarStyle.RING,
     /** Presets saved by the user, identified by name. */
     val savedPresets: List<ThemePreset> = emptyList(),
 ) {

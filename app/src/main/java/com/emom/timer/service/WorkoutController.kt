@@ -36,6 +36,9 @@ class WorkoutController(private val context: Context, private val cuePlayer: Cue
     fun pause() = engine.pause()
     fun reset() = engine.reset()
 
+    /** Call when a saved timer is edited. */
+    fun onTimerSaved(config: TimerConfig) = engine.update(config)
+
     /** Call when a saved timer is deleted: a workout made from it goes too. */
     fun onTimerDeleted(id: String) {
         if (state.value?.timeline?.config?.id == id) engine.unload()
