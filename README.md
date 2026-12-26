@@ -1,4 +1,4 @@
-# EMOM
+# SetGo
 
 A native Android clock for EMOM (Every Minute On the Minute) workouts and for rest between sets: saved timers, voice and beep cues that keep working with the screen off, custom colours, and optional casting to a TV.
 
@@ -13,12 +13,17 @@ sdk.dir=/path/to/android-sdk
 ```sh
 export JAVA_HOME=/path/to/jdk-17
 ./gradlew assembleDebug        # app/build/outputs/apk/debug/app-debug.apk
+./gradlew assembleRelease      # app/build/outputs/apk/release/app-release.apk, to share
 ./gradlew installDebug         # install on a connected device
 ./gradlew testDebugUnitTest    # unit tests
 ./gradlew lintDebug
 ```
 
 The app runs on Android 8.0 (API 26) and later.
+
+The release build is signed with this computer's debug key (`~/.android/debug.keystore`), so it can update an installed debug build and the reverse. Keep a copy of that file: without it, new versions cannot update installed ones. Google Play does not accept this key.
+
+The app was first called EMOM. Its application ID is still `com.emom.timer`, because changing it would make Android treat it as a different app.
 
 ## How a workout runs
 

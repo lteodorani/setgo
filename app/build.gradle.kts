@@ -22,6 +22,13 @@ android {
         buildConfigField("String", "CAST_APP_ID", "\"$castAppId\"")
     }
 
+    buildTypes {
+        release {
+            // Shared directly, not through Google Play: see README.md.
+            signingConfig = signingConfigs.getByName("debug")
+        }
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true
