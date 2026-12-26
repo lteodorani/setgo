@@ -30,6 +30,8 @@ class CuePlayer(context: Context) {
     private val acknowledgement by lazy { Tone(toneAttributes, frequencyHz = 880, durationMs = 100) }
     private val voiceFallback by lazy { Tone(toneAttributes, frequencyHz = 1_760, durationMs = 500) }
 
+    private val notes = listOf(::countdown, ::go, ::midpoint, ::acknowledgement, ::voiceFallback)
+
     private enum class Voice { OFF, STARTING, READY, UNAVAILABLE }
 
     private var voice = Voice.OFF
@@ -47,8 +49,9 @@ class CuePlayer(context: Context) {
         hasFocus = false
     }
 
-    /** Starts the speech engine ahead of the first cue. Safe to call repeatedly. */
+    /** Prepares notes and speech engine ahead of the first cue. Safe to call repeatedly. */
     fun warmUp() {
+        notes.forEach { it.get() }
         if (voice == Voice.STARTING || voice == Voice.READY) return
         voice = Voice.STARTING
         tts?.shutdown()

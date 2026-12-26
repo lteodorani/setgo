@@ -2,7 +2,6 @@ package com.emom.timer.service
 
 import android.content.Context
 import android.content.Intent
-import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.AudioPlaybackConfiguration
 import android.media.session.MediaSession
@@ -13,7 +12,7 @@ import android.os.SystemClock
 import android.util.Log
 import android.view.KeyEvent
 import androidx.core.content.IntentCompat
-import com.emom.timer.audio.Tone
+import com.emom.timer.audio.SilentOutput
 
 enum class HeadsetCommand { TOGGLE, RESET, IGNORE }
 
@@ -37,33 +36,28 @@ fun headsetCommand(keyCode: Int): HeadsetCommand? = when (keyCode) {
 
 /**
  * Receives headset buttons through a media session. Android gives them to the app that was the
- * last to start playing audio and still counts as playing. So this claims them with a moment of
- * silence that is never marked as finished, and again whenever something else starts to play.
+ * last to start playing audio and still counts as playing. [SilentOutput] claims them, and this
+ * has it do so again whenever something else starts to play.
  */
-class HeadsetControls(private val context: Context, private val onCommand: (HeadsetCommand) -> Unit) {
+class HeadsetControls(
+    private val context: Context,
+    private val silence: SilentOutput,
+    private val onCommand: (HeadsetCommand) -> Unit,
+) {
     private val handler = Handler(Looper.getMainLooper())
     private val audioManager = context.getSystemService(AudioManager::class.java)
     private var session: MediaSession? = null
     private var activePlayers = 0
-    private var claimedAt = 0L
-    private val retry = Runnable { claim() }
-
-    private val silence by lazy {
-        val attributes = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_MEDIA)
-            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
-            .build()
-        Tone(attributes, ShortArray(SILENCE_SAMPLES))
-    }
+    private val retry = Runnable { silence.restart() }
 
     private val playbackCallback = object : AudioManager.AudioPlaybackCallback() {
         override fun onPlaybackConfigChanged(configs: List<AudioPlaybackConfiguration>) {
             val started = configs.size > activePlayers
             activePlayers = configs.size
             // Our own silence shows up here too.
-            val ours = SystemClock.elapsedRealtime() - claimedAt < OWN_PLAYBACK_MS
+            val ours = SystemClock.elapsedRealtime() - silence.startedAt < OWN_PLAYBACK_MS
             if (started && !ours) {
-                claim()
+                silence.restart()
                 // A claim goes unnoticed while one of our own notes is sounding: try once more.
                 handler.removeCallbacks(retry)
                 handler.postDelayed(retry, RETRY_MS)
@@ -84,7 +78,10 @@ class HeadsetControls(private val context: Context, private val onCommand: (Head
         }
     }
 
-    /** Takes the buttons, or updates the state shown to the headset if already holding them. */
+    /**
+     * Listens for the buttons, or updates the state shown to the headset if already doing so.
+     * [SilentOutput.update] must follow, here and after [release], to hand the buttons over.
+     */
     fun hold(running: Boolean) {
         val current = session ?: MediaSession(context, "EMOM").also {
             it.setCallback(sessionCallback, handler)
@@ -105,11 +102,10 @@ class HeadsetControls(private val context: Context, private val onCommand: (Head
             current.isActive = true
             activePlayers = audioManager.activePlaybackConfigurations.size
             audioManager.registerAudioPlaybackCallback(playbackCallback, handler)
-            claim()
         }
     }
 
-    /** Gives the buttons back to the music. */
+    /** Stops listening. */
     fun release() {
         val current = session ?: return
         audioManager.unregisterAudioPlaybackCallback(playbackCallback)
@@ -117,19 +113,10 @@ class HeadsetControls(private val context: Context, private val onCommand: (Head
         current.isActive = false
         current.release()
         session = null
-        // Android looks for a new owner only when something starts to play; until then the buttons
-        // would do nothing. This app no longer has a session, so the music gets them.
-        silence.play()
-    }
-
-    private fun claim() {
-        claimedAt = SystemClock.elapsedRealtime()
-        silence.play(keepActive = true)
     }
 
     private companion object {
         const val TAG = "EmomHeadset"
-        const val SILENCE_SAMPLES = 4_410
         const val OWN_PLAYBACK_MS = 500L
         const val RETRY_MS = 1_500L
     }

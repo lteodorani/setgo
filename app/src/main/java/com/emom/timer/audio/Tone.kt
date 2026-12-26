@@ -23,6 +23,7 @@ class Tone(attributes: AudioAttributes, samples: ShortArray) {
 
     private val track: AudioTrack
     private val handler = Handler(Looper.getMainLooper())
+    private val frames = samples.size
     private val durationMs = samples.size * 1_000L / SAMPLE_RATE
 
     /**
@@ -47,13 +48,17 @@ class Tone(attributes: AudioAttributes, samples: ShortArray) {
         track.write(samples, 0, samples.size)
     }
 
-    /** With [keepActive], Android goes on treating the app as playing after the sound ends. */
-    fun play(keepActive: Boolean = false) {
+    /**
+     * With [loop], repeats until played again. With [keepActive], plays once, but Android goes on
+     * treating the app as playing afterwards.
+     */
+    fun play(loop: Boolean = false, keepActive: Boolean = false) {
         track.stop()
         track.reloadStaticData()
+        track.setLoopPoints(0, frames, if (loop) -1 else 0)
         track.play()
         handler.removeCallbacks(stop)
-        if (!keepActive) handler.postDelayed(stop, durationMs + OUTPUT_LATENCY_MS)
+        if (!loop && !keepActive) handler.postDelayed(stop, durationMs + OUTPUT_LATENCY_MS)
     }
 }
 

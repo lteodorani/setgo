@@ -16,6 +16,7 @@ import androidx.lifecycle.lifecycleScope
 import com.emom.timer.EmomApp
 import com.emom.timer.MainActivity
 import com.emom.timer.R
+import com.emom.timer.audio.SilentOutput
 import com.emom.timer.domain.Phase
 import com.emom.timer.domain.Segment
 import com.emom.timer.domain.Status
@@ -37,7 +38,8 @@ class WorkoutService : LifecycleService() {
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "emom:workout")
             .apply { setReferenceCounted(false) }
     }
-    private val headset by lazy { HeadsetControls(this, controller::onHeadsetCommand) }
+    private val silence = SilentOutput()
+    private val headset by lazy { HeadsetControls(this, silence, controller::onHeadsetCommand) }
     private var ticker: Job? = null
 
     override fun onCreate() {
@@ -83,6 +85,10 @@ class WorkoutService : LifecycleService() {
             val headsetWanted = held && state?.timeline?.config?.headsetControls == true
             if (headsetWanted) headset.hold(running = state.status == Status.RUNNING)
             else headset.release()
+            silence.update(
+                streaming = state?.status == Status.RUNNING,
+                holdingButtons = headsetWanted,
+            )
 
             when (state?.status) {
                 Status.RUNNING -> {
@@ -137,6 +143,7 @@ class WorkoutService : LifecycleService() {
     override fun onDestroy() {
         if (controller.service === this) controller.service = null
         headset.release()
+        silence.update(streaming = false, holdingButtons = false)
         releaseWakeLock()
         super.onDestroy()
     }

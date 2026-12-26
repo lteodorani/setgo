@@ -39,6 +39,8 @@ The app runs on Android 8.0 (API 26) and later.
 
 Rest plays the 10 s and 3-2-1 cues only, and the countdown to get ready just the 3-2-1 notes, plus the high note when it leads back into a round. Cues follow the media volume, briefly lower other audio, and are skipped when Android refuses audio focus, for example during a call. Without an English text-to-speech voice, a beep replaces "10 seconds left" and the other cues keep only their notes.
 
+While the clock is running, the app also streams silence. Without it, a Bluetooth link falls asleep between cues and the first note after a pause comes late.
+
 ## Headset buttons
 
 Each timer has a "Headset buttons: timer priority" setting, on by default. While such a timer is open, media buttons control it instead of the music, also with the screen off:
@@ -48,7 +50,7 @@ Each timer has a "Headset buttons: timer priority" setting, on by default. While
 - This works with any headset that sends standard media commands; there is no code for specific models. If a gesture does something else, see what the headset sends with `adb logcat -s EmomHeadset`.
 - Priority starts when the timer is opened. It ends on returning to the list without a workout in progress, on Close in the notification, or after about 30 minutes without a workout.
 
-Android gives media buttons to the app that last started playing audio, and still counts as playing, so `HeadsetControls` claims them with a moment of silence, and again whenever other audio starts.
+Android gives media buttons to the app that last started playing audio, and still counts as playing, so `HeadsetControls` has `SilentOutput` start some silence to claim them, and again whenever other audio starts.
 
 ## Architecture
 
