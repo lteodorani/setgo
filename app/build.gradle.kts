@@ -15,8 +15,8 @@ android {
         minSdk = 26
         // From 37 on, Android blocks Cast discovery unless the app holds a local network permission.
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
 
         val castAppId = providers.gradleProperty("castAppId").getOrElse("")
         buildConfigField("String", "CAST_APP_ID", "\"$castAppId\"")
