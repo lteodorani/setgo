@@ -10,9 +10,11 @@ import com.emom.timer.domain.Status
 import com.emom.timer.domain.TimerConfig
 import com.emom.timer.domain.WorkoutEngine
 import com.emom.timer.domain.WorkoutState
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 
 /** App-wide owner of the current workout. The UI and the service both act through it. */
 class WorkoutController(private val context: Context, private val cuePlayer: CuePlayer) {
@@ -20,7 +22,10 @@ class WorkoutController(private val context: Context, private val cuePlayer: Cue
     val state: StateFlow<WorkoutState?> = engine.state
 
     val isActive: Boolean
-        get() = state.value?.status.let { it == Status.RUNNING || it == Status.PAUSED }
+        get() = state.value?.let(::isActive) == true
+
+    private fun isActive(state: WorkoutState) =
+        state.status == Status.RUNNING || state.status == Status.PAUSED
 
     fun load(config: TimerConfig) {
         engine.load(config)
@@ -30,6 +35,11 @@ class WorkoutController(private val context: Context, private val cuePlayer: Cue
     /** Whether the service should stay for the headset buttons while no workout is in progress. */
     private val _held = MutableStateFlow(false)
     internal val held: StateFlow<Boolean> = _held.asStateFlow()
+
+    /** The timer that headset buttons act on now, even if not in progress; null when there is none. */
+    val current: Flow<WorkoutState?> = combine(state, held) { state, held ->
+        state?.takeIf { isActive(it) || held && it.timeline.config.headsetControls }
+    }
 
     /** The running service, which must not be started again: from the background that can fail. */
     internal var service: WorkoutService? = null

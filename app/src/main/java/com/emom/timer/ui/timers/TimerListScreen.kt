@@ -16,28 +16,40 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.emom.timer.R
+import com.emom.timer.domain.Status
 import com.emom.timer.domain.TimerConfig
 import com.emom.timer.domain.TimerMode
+import com.emom.timer.domain.WorkoutState
+import com.emom.timer.service.statusText
 import com.emom.timer.ui.AppBar
 import com.emom.timer.ui.Confirm
 import com.emom.timer.ui.IconAction
 import com.emom.timer.ui.formatSeconds
+import com.emom.timer.ui.remainingSeconds
+import com.emom.timer.ui.workout.dimIf
+import com.emom.timer.ui.workout.phaseColor
+import com.emom.timer.ui.workout.rememberNow
 
 @Composable
 fun TimerListScreen(
     timers: List<TimerConfig>,
     active: TimerConfig?,
+    current: WorkoutState?,
     onOpen: (TimerConfig) -> Unit,
     onNew: () -> Unit,
     onEdit: (TimerConfig) -> Unit,
@@ -69,7 +81,7 @@ fun TimerListScreen(
             items(timers, key = { it.id }) { timer ->
                 TimerCard(
                     timer,
-                    isActive = timer.id == active?.id,
+                    workout = current?.takeIf { it.timeline.config.id == timer.id },
                     onOpen = {
                         if (active != null && active.id != timer.id) replacingWith = timer
                         else onOpen(timer)
@@ -106,7 +118,7 @@ fun TimerListScreen(
 @Composable
 private fun TimerCard(
     timer: TimerConfig,
-    isActive: Boolean,
+    workout: WorkoutState?,
     onOpen: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
@@ -136,15 +148,50 @@ private fun TimerCard(
                     )
                 },
             )
-            Text(
-                if (isActive) stringResource(R.string.workout_in_progress)
-                else if (timer.mode == TimerMode.REST) formatSeconds(timer.restSeconds.toLong())
-                else stringResource(R.string.total_minutes, timer.totalMinutes),
-                color = if (isActive) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            if (workout != null) {
+                WorkoutStatus(workout)
+            } else {
+                Text(
+                    if (timer.mode == TimerMode.REST) formatSeconds(timer.restSeconds.toLong())
+                    else stringResource(R.string.total_minutes, timer.totalMinutes),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
         IconAction(R.drawable.ic_edit, stringResource(R.string.edit), onEdit)
         IconAction(R.drawable.ic_delete, stringResource(R.string.delete), onDelete)
+    }
+}
+
+/** The same as the notification says: what the timer is doing, and the time left. */
+@Composable
+private fun WorkoutStatus(state: WorkoutState) {
+    val now = rememberNow(state)
+    val resources = LocalResources.current
+    val text by remember(state, resources) {
+        derivedStateOf { state.statusText(resources, now.value) }
+    }
+    val clock by remember(state) {
+        derivedStateOf { formatSeconds(remainingSeconds(state.positionAt(now.value).remainingMs)) }
+    }
+    val phase by remember(state) { derivedStateOf { state.positionAt(now.value).segment.phase } }
+    val running = state.status == Status.RUNNING
+    val color = if (running) phaseColor(phase) else MaterialTheme.colorScheme.primary
+
+    Text(text, color = color, fontWeight = FontWeight.Bold)
+    Row(
+        Modifier.alpha(dimIf(state.status == Status.PAUSED)),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (running || state.status == Status.PAUSED) {
+            // The text above already says it.
+            Icon(painterResource(if (running) R.drawable.ic_play else R.drawable.ic_pause), null)
+        }
+        Text(
+            clock,
+            Modifier.padding(start = 4.dp),
+            style = MaterialTheme.typography.displaySmall.copy(fontFeatureSettings = "tnum"),
+            fontWeight = FontWeight.Bold,
+        )
     }
 }

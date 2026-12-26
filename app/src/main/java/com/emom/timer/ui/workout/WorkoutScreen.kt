@@ -107,7 +107,7 @@ fun WorkoutScreen(
 
 /** The current time, refreshed every frame while running. */
 @Composable
-private fun rememberNow(state: WorkoutState): State<Long> =
+internal fun rememberNow(state: WorkoutState): State<Long> =
     produceState(SystemClock.elapsedRealtime(), state) {
         value = SystemClock.elapsedRealtime()
         while (state.status == Status.RUNNING) {
@@ -206,13 +206,13 @@ private fun ClockArea(
 }
 
 @Composable
-private fun phaseColor(phase: Phase): Color = when (phase) {
+internal fun phaseColor(phase: Phase): Color = when (phase) {
     Phase.PREPARE -> MaterialTheme.colorScheme.tertiary
     Phase.WORK -> MaterialTheme.colorScheme.primary
     Phase.REST -> MaterialTheme.colorScheme.onBackground
 }
 
-private fun dimIf(paused: Boolean) = if (paused) 0.4f else 1f
+internal fun dimIf(paused: Boolean) = if (paused) 0.4f else 1f
 
 @Composable
 private fun PhaseLabel(state: WorkoutState, phase: Phase) {

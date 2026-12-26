@@ -17,10 +17,8 @@ import com.emom.timer.EmomApp
 import com.emom.timer.MainActivity
 import com.emom.timer.R
 import com.emom.timer.audio.SilentOutput
-import com.emom.timer.domain.Phase
 import com.emom.timer.domain.Segment
 import com.emom.timer.domain.Status
-import com.emom.timer.domain.TimerMode
 import com.emom.timer.domain.WorkoutState
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -180,24 +178,10 @@ class WorkoutService : LifecycleService() {
             )
         if (state == null) return builder.setContentTitle(getString(R.string.app_name)).build()
 
-        val position = state.positionAt(SystemClock.elapsedRealtime())
+        val now = SystemClock.elapsedRealtime()
         val running = state.status == Status.RUNNING
-        val resting = state.timeline.config.mode == TimerMode.REST
-        val phase = when {
-            state.status == Status.FINISHED -> if (resting) R.string.rest_over else R.string.finished
-            state.status == Status.READY -> R.string.ready
-            !running -> R.string.paused
-            else -> when (position.segment.phase) {
-                Phase.PREPARE -> R.string.phase_prepare
-                Phase.WORK -> R.string.phase_work
-                Phase.REST -> R.string.phase_rest
-            }
-        }
-        val count =
-            if (resting) getString(R.string.sets_count, state.setsDone)
-            else getString(R.string.round_of, position.segment.round, state.timeline.config.rounds)
         builder.setContentTitle(state.timeline.config.name)
-            .setContentText("$count · ${getString(phase)}")
+            .setContentText(state.statusText(resources, now))
         val idle = state.status == Status.READY || state.status == Status.FINISHED
         val toggle = if (running) R.string.pause else if (idle) R.string.start else R.string.resume
         builder.addAction(
@@ -213,7 +197,7 @@ class WorkoutService : LifecycleService() {
         if (running) {
             builder.setUsesChronometer(true)
                 .setChronometerCountDown(true)
-                .setWhen(System.currentTimeMillis() + position.remainingMs)
+                .setWhen(System.currentTimeMillis() + state.positionAt(now).remainingMs)
         } else {
             builder.setShowWhen(false)
         }

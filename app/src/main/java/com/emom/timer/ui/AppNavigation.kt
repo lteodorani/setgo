@@ -4,6 +4,9 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -27,22 +30,33 @@ import com.emom.timer.ui.workout.WorkoutActions
 import com.emom.timer.ui.workout.WorkoutScreen
 import java.util.UUID
 
+/** The library's own duration for the back arrow. */
+private const val FADE_MS = 700
+
 @Composable
 fun AppNavigation(viewModel: AppViewModel, timers: List<TimerConfig>, settings: Settings) {
     val nav = rememberNavController()
     val controller = viewModel.controller
     val workout by controller.state.collectAsStateWithLifecycle()
 
-    NavHost(nav, startDestination = "timers") {
+    NavHost(
+        nav,
+        startDestination = "timers",
+        // By default the back gesture shrinks the screen, unlike the back arrow. Fade in both cases.
+        predictivePopEnterTransition = { fadeIn(tween(FADE_MS)) },
+        predictivePopExitTransition = { fadeOut(tween(FADE_MS)) },
+    ) {
         composable("timers") {
             val active = workout
                 ?.takeIf { it.status == Status.RUNNING || it.status == Status.PAUSED }
                 ?.timeline?.config
             // Leaving a timer that is not in progress gives headset buttons back to the music.
             LaunchedEffect(Unit) { controller.release() }
+            val current by controller.current.collectAsStateWithLifecycle(null)
             TimerListScreen(
                 timers = timers,
                 active = active,
+                current = current,
                 onOpen = { timer ->
                     if (timer.id != active?.id) controller.load(timer)
                     // Right away: the screen itself only resumes once its opening animation ends.

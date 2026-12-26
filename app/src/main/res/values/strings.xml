@@ -36,7 +36,6 @@
     <string name="timers_title">Timers</string>
     <string name="new_timer">New timer</string>
     <string name="no_timers">No timers yet. Create one to get started.</string>
-    <string name="workout_in_progress">In progress</string>
     <string name="appearance">Appearance</string>
     <string name="summary">%1$d × %2$d min</string>
     <string name="summary_rest">%1$d × %2$d min, %3$d min rest</string>
