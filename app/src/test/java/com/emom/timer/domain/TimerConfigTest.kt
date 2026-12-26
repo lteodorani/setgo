@@ -25,6 +25,7 @@ class TimerConfigTest {
         val c = Json.decodeFromString<TimerConfig>("""{"id":"a","name":"Old"}""")
         assertEquals(10, c.prepareSeconds)
         assertEquals(true, c.headsetControls)
+        assertEquals(true, c.halfwayBeep)
         assertEquals(listOf(true, true, true), listOf(c.prepareAtStart, c.prepareAfterPause, c.prepareAfterCall))
     }
 

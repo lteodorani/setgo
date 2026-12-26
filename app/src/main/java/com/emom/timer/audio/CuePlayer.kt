@@ -64,8 +64,11 @@ class CuePlayer(context: Context) {
             is Cue.RoundStart -> play(go, thenSay = "Round ${cue.round}", GO_LEAD_MS)
             Cue.Finished -> play(go, thenSay = "Finished!", GO_LEAD_MS)
             Cue.Go -> play(go)
-            is Cue.Midpoint ->
-                play(midpoint, thenSay = "Halfway there".takeIf { cue.voice }, MIDPOINT_LEAD_MS)
+            is Cue.Midpoint -> when {
+                cue.beep ->
+                    play(midpoint, thenSay = HALFWAY.takeIf { cue.voice }, MIDPOINT_LEAD_MS)
+                cue.voice -> speak(HALFWAY, fallback = midpoint)
+            }
             is Cue.Countdown -> play(countdown)
             Cue.TenSecondsLeft -> speak("10 seconds left", fallback = voiceFallback)
         }
@@ -133,6 +136,7 @@ class CuePlayer(context: Context) {
 
     private companion object {
         const val TAG = "EmomCue"
+        const val HALFWAY = "Halfway there"
         const val GO_LEAD_MS = 500L
         const val MIDPOINT_LEAD_MS = 300L
         const val BEEP_FOCUS_MS = 1_300L

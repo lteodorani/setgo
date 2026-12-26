@@ -19,7 +19,8 @@ data class TimerConfig(
     val prepareAfterPause: Boolean = true,
     val prepareAfterCall: Boolean = true,
     val barStyle: BarStyle = BarStyle.RING,
-    /** Says "Halfway there" after the midpoint beep. */
+    /** Midpoint of each round: a beep, "Halfway there", both or neither. */
+    val halfwayBeep: Boolean = true,
     val halfwayVoice: Boolean = true,
     /** While this timer is open, headset buttons control it instead of the music. */
     val headsetControls: Boolean = true,

@@ -36,7 +36,17 @@ private val BarStyle.label: Int
 /** Progress style choice, previewed with the rounds of [config]. */
 @Composable
 fun BarStylePicker(config: TimerConfig, onChange: (BarStyle) -> Unit) = Column {
-    Text(stringResource(R.string.progress_style), style = MaterialTheme.typography.titleMedium)
+    SettingLabel(
+        stringResource(R.string.progress_style),
+        stringResource(
+            when (config.barStyle) {
+                BarStyle.LINEAR -> R.string.style_linear_help
+                BarStyle.SEGMENTED -> R.string.style_segmented_help
+                BarStyle.RING -> R.string.style_ring_help
+                BarStyle.SEGMENTED_RING -> R.string.style_segmented_ring_help
+            },
+        ),
+    )
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         BarStyle.entries.forEach { style ->
             FilterChip(

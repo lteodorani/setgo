@@ -2,7 +2,8 @@ package com.emom.timer.domain
 
 sealed interface Cue {
     data class RoundStart(val round: Int) : Cue
-    data class Midpoint(val voice: Boolean) : Cue
+    /** Stays in the schedule with both off, so that turning one on applies mid-workout. */
+    data class Midpoint(val beep: Boolean, val voice: Boolean) : Cue
     data object TenSecondsLeft : Cue
     data class Countdown(val secondsLeft: Int) : Cue
     data object Finished : Cue
@@ -16,7 +17,7 @@ data class TimedCue(val atMs: Long, val cue: Cue)
 object CueSchedule {
     /** All cues of the workout in time order. Rest has no midpoint beep. */
     fun forTimeline(timeline: WorkoutTimeline): List<TimedCue> = buildList {
-        val midpoint = Cue.Midpoint(voice = timeline.config.halfwayVoice)
+        val midpoint = Cue.Midpoint(timeline.config.halfwayBeep, timeline.config.halfwayVoice)
         for (segment in timeline.segments) {
             if (segment.phase == Phase.WORK) {
                 add(TimedCue(segment.startMs, Cue.RoundStart(segment.round)))

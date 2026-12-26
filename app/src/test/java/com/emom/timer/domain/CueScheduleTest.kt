@@ -10,7 +10,7 @@ class CueScheduleTest {
     @Test fun oneMinuteInterval() = assertEquals(
         listOf(
             TimedCue(0, Cue.RoundStart(1)),
-            TimedCue(30_000, Cue.Midpoint(true)),
+            TimedCue(30_000, Cue.Midpoint(beep = true, voice = true)),
             TimedCue(50_000, Cue.TenSecondsLeft),
             TimedCue(57_000, Cue.Countdown(3)),
             TimedCue(58_000, Cue.Countdown(2)),
@@ -21,8 +21,8 @@ class CueScheduleTest {
     )
 
     @Test fun longerIntervalsBeepAtTheirMidpoint() {
-        assertEquals(60_000, cues(2).single { it.cue == Cue.Midpoint(true) }.atMs)
-        assertEquals(90_000, cues(3).single { it.cue == Cue.Midpoint(true) }.atMs)
+        assertEquals(60_000, cues(2).single { it.cue == Cue.Midpoint(beep = true, voice = true) }.atMs)
+        assertEquals(90_000, cues(3).single { it.cue == Cue.Midpoint(beep = true, voice = true) }.atMs)
         assertEquals(170_000, cues(3).single { it.cue == Cue.TenSecondsLeft }.atMs)
     }
 

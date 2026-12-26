@@ -55,7 +55,7 @@ class WorkoutEngineTest {
         assertEquals(20_000, elapsed)
         assertEquals(emptyList<Cue>(), engine.poll())
         engine.start()
-        assertEquals(Cue.Midpoint(true), runFor(25_000).last())
+        assertEquals(Cue.Midpoint(beep = true, voice = true), runFor(25_000).last())
         assertEquals(35_000, elapsed)
     }
 
@@ -124,7 +124,7 @@ class WorkoutEngineTest {
             runFor(10_000),
         )
         assertEquals(20_000, elapsed)
-        assertEquals(listOf(Cue.Midpoint(true)), runFor(10_000))
+        assertEquals(listOf(Cue.Midpoint(beep = true, voice = true)), runFor(10_000))
         assertEquals(30_000, elapsed)
     }
 
@@ -226,7 +226,7 @@ class WorkoutEngineTest {
         assertEquals(BarStyle.SEGMENTED_RING, engine.state.value!!.timeline.config.barStyle)
         assertEquals(Status.RUNNING, status)
         assertEquals(20_000, elapsed)
-        assertEquals(listOf(Cue.Midpoint(true)), runFor(10_000))
+        assertEquals(listOf(Cue.Midpoint(beep = true, voice = true)), runFor(10_000))
     }
 
     @Test fun editingTheScheduleWaitsWhileAWorkoutIsInProgress() {
@@ -252,7 +252,17 @@ class WorkoutEngineTest {
         startRounds()
         runFor(20_000)
         engine.update(config.copy(halfwayVoice = false))
-        assertEquals(listOf(Cue.Midpoint(false)), runFor(10_000))
+        assertEquals(listOf(Cue.Midpoint(beep = true, voice = false)), runFor(10_000))
+    }
+
+    @Test fun halfwayCuesCanBeTurnedOnMidWorkoutWithoutUpsettingTheOthers() {
+        val config = TimerConfig("id", "t", halfwayBeep = false, halfwayVoice = false)
+        engine.load(config)
+        startRounds()
+        runFor(20_000)
+        engine.update(config.copy(halfwayBeep = true))
+        assertEquals(listOf(Cue.Midpoint(beep = true, voice = false)), runFor(10_000))
+        assertEquals(listOf(Cue.TenSecondsLeft), runFor(20_000))
     }
 
     @Test fun unloadDropsTheWorkout() {

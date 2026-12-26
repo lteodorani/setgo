@@ -1,6 +1,7 @@
 package com.emom.timer.ui.edit
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -83,6 +84,7 @@ fun EditTimerScreen(
             item {
                 Stepper(
                     stringResource(R.string.interval),
+                    stringResource(R.string.interval_help),
                     draft.intervalMinutes,
                     stringResource(R.string.minutes_value, draft.intervalMinutes),
                     TimerConfig.INTERVAL_MINUTES,
@@ -91,6 +93,7 @@ fun EditTimerScreen(
             item {
                 Stepper(
                     stringResource(R.string.rounds),
+                    stringResource(R.string.rounds_help),
                     draft.rounds,
                     draft.rounds.toString(),
                     TimerConfig.ROUNDS,
@@ -99,6 +102,7 @@ fun EditTimerScreen(
             item {
                 Stepper(
                     stringResource(R.string.rest),
+                    stringResource(R.string.rest_help),
                     draft.restMinutes,
                     if (draft.restMinutes == 0) stringResource(R.string.none)
                     else stringResource(R.string.minutes_value, draft.restMinutes),
@@ -113,34 +117,53 @@ fun EditTimerScreen(
                 )
             }
             item {
-                Toggle(stringResource(R.string.halfway_voice), draft.halfwayVoice, indent = 0.dp) {
-                    draft = draft.copy(halfwayVoice = it)
-                }
+                Toggle(
+                    stringResource(R.string.halfway_beep),
+                    stringResource(R.string.halfway_beep_help),
+                    draft.halfwayBeep,
+                ) { draft = draft.copy(halfwayBeep = it) }
+            }
+            item {
+                Toggle(
+                    stringResource(R.string.halfway_voice),
+                    stringResource(R.string.halfway_voice_help),
+                    draft.halfwayVoice,
+                ) { draft = draft.copy(halfwayVoice = it) }
             }
             item {
                 Toggle(
                     stringResource(R.string.headset_controls),
+                    stringResource(R.string.headset_controls_help),
                     draft.headsetControls,
-                    indent = 0.dp,
                 ) { draft = draft.copy(headsetControls = it) }
             }
             item {
                 Stepper(
                     stringResource(R.string.prepare),
+                    stringResource(R.string.prepare_help),
                     draft.prepareSeconds,
                     stringResource(R.string.seconds_value, draft.prepareSeconds),
                     TimerConfig.PREPARE_SECONDS,
                     step = 5,
                 ) { draft = draft.copy(prepareSeconds = it) }
-                Toggle(stringResource(R.string.prepare_at_start), draft.prepareAtStart) {
-                    draft = draft.copy(prepareAtStart = it)
-                }
-                Toggle(stringResource(R.string.prepare_after_pause), draft.prepareAfterPause) {
-                    draft = draft.copy(prepareAfterPause = it)
-                }
-                Toggle(stringResource(R.string.prepare_after_call), draft.prepareAfterCall) {
-                    draft = draft.copy(prepareAfterCall = it)
-                }
+                Toggle(
+                    stringResource(R.string.prepare_at_start),
+                    stringResource(R.string.prepare_at_start_help),
+                    draft.prepareAtStart,
+                    indent = 16.dp,
+                ) { draft = draft.copy(prepareAtStart = it) }
+                Toggle(
+                    stringResource(R.string.prepare_after_pause),
+                    stringResource(R.string.prepare_after_pause_help),
+                    draft.prepareAfterPause,
+                    indent = 16.dp,
+                ) { draft = draft.copy(prepareAfterPause = it) }
+                Toggle(
+                    stringResource(R.string.prepare_after_call),
+                    stringResource(R.string.prepare_after_call_help),
+                    draft.prepareAfterCall,
+                    indent = 16.dp,
+                ) { draft = draft.copy(prepareAfterCall = it) }
             }
             item { BarStylePicker(draft) { draft = draft.copy(barStyle = it) } }
             item {
@@ -151,6 +174,13 @@ fun EditTimerScreen(
                 }
             }
             if (showNotes) {
+                item {
+                    Text(
+                        stringResource(R.string.notes_help),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 items((1..draft.rounds).toList(), key = { it }) { round ->
                     OutlinedTextField(
                         draft.noteFor(round),
@@ -173,17 +203,32 @@ fun EditTimerScreen(
 private fun TimerConfig.withNote(round: Int, note: String): TimerConfig =
     copy(notes = List(maxOf(notes.size, round)) { if (it == round - 1) note else noteFor(it + 1) })
 
+/** A setting's name with a short explanation of what it does. */
+@Composable
+fun SettingLabel(label: String, help: String, modifier: Modifier = Modifier) = Column(modifier) {
+    Text(label, style = MaterialTheme.typography.titleMedium)
+    Text(
+        help,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
 @Composable
 private fun Stepper(
     label: String,
+    help: String,
     value: Int,
     display: String,
     range: IntRange,
     step: Int = 1,
     onChange: (Int) -> Unit,
 ) = Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-    Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-    FilledTonalIconButton({ onChange((value - step).coerceIn(range)) }, enabled = value > range.first) {
+    SettingLabel(label, help, Modifier.weight(1f).padding(end = 12.dp))
+    FilledTonalIconButton(
+        { onChange((value - step).coerceIn(range)) },
+        enabled = value > range.first,
+    ) {
         Icon(painterResource(R.drawable.ic_remove), stringResource(R.string.decrease, label))
     }
     Text(
@@ -192,7 +237,10 @@ private fun Stepper(
         style = MaterialTheme.typography.titleLarge,
         textAlign = TextAlign.Center,
     )
-    FilledTonalIconButton({ onChange((value + step).coerceIn(range)) }, enabled = value < range.last) {
+    FilledTonalIconButton(
+        { onChange((value + step).coerceIn(range)) },
+        enabled = value < range.last,
+    ) {
         Icon(painterResource(R.drawable.ic_add), stringResource(R.string.increase, label))
     }
 }
@@ -200,8 +248,9 @@ private fun Stepper(
 @Composable
 private fun Toggle(
     label: String,
+    help: String,
     checked: Boolean,
-    indent: Dp = 16.dp,
+    indent: Dp = 0.dp,
     onChange: (Boolean) -> Unit,
 ) = Row(
     Modifier
@@ -210,11 +259,6 @@ private fun Toggle(
         .padding(start = indent, top = 4.dp, bottom = 4.dp),
     verticalAlignment = Alignment.CenterVertically,
 ) {
-    Text(
-        label,
-        Modifier.weight(1f),
-        style = if (indent == 0.dp) MaterialTheme.typography.titleMedium
-        else MaterialTheme.typography.bodyLarge,
-    )
+    SettingLabel(label, help, Modifier.weight(1f).padding(end = 12.dp))
     Switch(checked, onCheckedChange = null)
 }
