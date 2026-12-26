@@ -45,6 +45,7 @@ Each timer has a "Headset buttons: timer priority" setting, on by default. While
 
 - One press starts, pauses and resumes. Two presses (sent as "next track") reset. Three do nothing.
 - A short note confirms each command.
+- This works with any headset that sends standard media commands; there is no code for specific models. If a gesture does something else, see what the headset sends with `adb logcat -s EmomHeadset`.
 - Priority starts when the timer is opened. It ends on returning to the list without a workout in progress, on Close in the notification, or after about 30 minutes without a workout.
 
 Android gives media buttons to the app that last started playing audio, and still counts as playing, so `HeadsetControls` claims them with a moment of silence, and again whenever other audio starts.

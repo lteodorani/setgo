@@ -10,6 +10,7 @@ import android.media.session.PlaybackState
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.util.Log
 import android.view.KeyEvent
 import androidx.core.content.IntentCompat
 import com.emom.timer.audio.Tone
@@ -75,7 +76,9 @@ class HeadsetControls(private val context: Context, private val onCommand: (Head
             val event = IntentCompat.getParcelableExtra(
                 intent, Intent.EXTRA_KEY_EVENT, KeyEvent::class.java,
             ) ?: return false
-            val command = headsetCommand(event.keyCode) ?: return false
+            val command = headsetCommand(event.keyCode)
+            Log.d(TAG, "$event -> $command")
+            if (command == null) return false
             if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) onCommand(command)
             return true
         }
@@ -125,6 +128,7 @@ class HeadsetControls(private val context: Context, private val onCommand: (Head
     }
 
     private companion object {
+        const val TAG = "EmomHeadset"
         const val SILENCE_SAMPLES = 4_410
         const val OWN_PLAYBACK_MS = 500L
         const val RETRY_MS = 1_500L
