@@ -22,8 +22,12 @@ class CuePlayer(context: Context) {
     private val audioManager = appContext.getSystemService(AudioManager::class.java)
 
     private val toneAttributes = attributes(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-    private val beep by lazy { Tone(toneAttributes, frequencyHz = 880, durationMs = 180) }
-    private val voiceFallback by lazy { Tone(toneAttributes, frequencyHz = 1_320, durationMs = 500) }
+
+    // Like starting lights: equal low notes, then a long one an octave higher.
+    private val countdown by lazy { Tone(toneAttributes, frequencyHz = 660, durationMs = 300) }
+    private val go by lazy { Tone(toneAttributes, frequencyHz = 1_320, durationMs = 800) }
+    private val midpoint by lazy { Tone(toneAttributes, frequencyHz = 1_047, durationMs = 220) }
+    private val voiceFallback by lazy { Tone(toneAttributes, frequencyHz = 1_760, durationMs = 500) }
 
     private enum class Voice { OFF, STARTING, READY, UNAVAILABLE }
 
@@ -53,11 +57,21 @@ class CuePlayer(context: Context) {
     fun play(cue: Cue) {
         Log.d(TAG, "cue=$cue at=${SystemClock.elapsedRealtime()}")
         when (cue) {
-            is Cue.RoundStart -> speak("Round ${cue.round}")
-            Cue.TenSecondsLeft -> speak("10 seconds left")
-            Cue.Finished -> speak("Finished!")
-            Cue.Midpoint, is Cue.Countdown -> if (acquireFocus(BEEP_FOCUS_MS)) beep.play()
+            is Cue.RoundStart -> play(go, thenSay = "Round ${cue.round}", GO_LEAD_MS)
+            Cue.Finished -> play(go, thenSay = "Finished!", GO_LEAD_MS)
+            Cue.Go -> play(go)
+            is Cue.Midpoint ->
+                play(midpoint, thenSay = "Halfway there".takeIf { cue.voice }, MIDPOINT_LEAD_MS)
+            is Cue.Countdown -> play(countdown)
+            Cue.TenSecondsLeft -> speak("10 seconds left", fallback = voiceFallback)
         }
+    }
+
+    /** Plays [tone], then speaks once its first [leadMs] have been heard on their own. */
+    private fun play(tone: Tone, thenSay: String? = null, leadMs: Long = 0) {
+        if (!acquireFocus(BEEP_FOCUS_MS)) return
+        tone.play()
+        if (thenSay != null) handler.postDelayed({ speak(thenSay) }, leadMs)
     }
 
     private fun onVoiceInit(status: Int) {
@@ -74,7 +88,8 @@ class CuePlayer(context: Context) {
         pending = null
     }
 
-    private fun speak(text: String) {
+    /** [fallback] stands in for the voice where no other sound marks the moment. */
+    private fun speak(text: String, fallback: Tone? = null) {
         when (voice) {
             Voice.OFF, Voice.STARTING -> {
                 pending = text to SystemClock.elapsedRealtime()
@@ -83,12 +98,12 @@ class CuePlayer(context: Context) {
             Voice.READY -> if (acquireFocus(VOICE_FOCUS_MS)) {
                 val result = tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, text)
                 if (result != TextToSpeech.SUCCESS) {
-                    voiceFallback.play()
+                    fallback?.play()
                     voice = Voice.UNAVAILABLE
                     warmUp()
                 }
             }
-            Voice.UNAVAILABLE -> if (acquireFocus(BEEP_FOCUS_MS)) voiceFallback.play()
+            Voice.UNAVAILABLE -> if (fallback != null && acquireFocus(BEEP_FOCUS_MS)) fallback.play()
         }
     }
 
@@ -111,6 +126,8 @@ class CuePlayer(context: Context) {
 
     private companion object {
         const val TAG = "EmomCue"
+        const val GO_LEAD_MS = 500L
+        const val MIDPOINT_LEAD_MS = 300L
         const val BEEP_FOCUS_MS = 1_300L
         const val VOICE_FOCUS_MS = 2_500L
         const val PENDING_MAX_AGE_MS = 2_000L

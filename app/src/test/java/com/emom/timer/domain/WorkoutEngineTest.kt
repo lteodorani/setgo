@@ -55,7 +55,7 @@ class WorkoutEngineTest {
         assertEquals(20_000, elapsed)
         assertEquals(emptyList<Cue>(), engine.poll())
         engine.start()
-        assertEquals(Cue.Midpoint, runFor(25_000).last())
+        assertEquals(Cue.Midpoint(true), runFor(25_000).last())
         assertEquals(35_000, elapsed)
     }
 
@@ -120,11 +120,11 @@ class WorkoutEngineTest {
         assertEquals(Status.RUNNING, status)
         assertEquals(Phase.PREPARE, engine.state.value!!.positionAt(now).segment.phase)
         assertEquals(
-            listOf(Cue.Countdown(3), Cue.Countdown(2), Cue.Countdown(1)),
+            listOf(Cue.Countdown(3), Cue.Countdown(2), Cue.Countdown(1), Cue.Go),
             runFor(10_000),
         )
         assertEquals(20_000, elapsed)
-        assertEquals(listOf(Cue.Midpoint), runFor(10_000))
+        assertEquals(listOf(Cue.Midpoint(true)), runFor(10_000))
         assertEquals(30_000, elapsed)
     }
 
@@ -226,7 +226,7 @@ class WorkoutEngineTest {
         assertEquals(BarStyle.SEGMENTED_RING, engine.state.value!!.timeline.config.barStyle)
         assertEquals(Status.RUNNING, status)
         assertEquals(20_000, elapsed)
-        assertEquals(listOf(Cue.Midpoint), runFor(10_000))
+        assertEquals(listOf(Cue.Midpoint(true)), runFor(10_000))
     }
 
     @Test fun editingTheScheduleWaitsWhileAWorkoutIsInProgress() {
@@ -244,6 +244,15 @@ class WorkoutEngineTest {
         engine.load(TimerConfig("id", "t"))
         engine.update(TimerConfig("other", "x"))
         assertEquals("t", engine.state.value!!.timeline.config.name)
+    }
+
+    @Test fun turningOffTheHalfwayVoiceAppliesToAWorkoutInProgress() {
+        val config = TimerConfig("id", "t")
+        engine.load(config)
+        startRounds()
+        runFor(20_000)
+        engine.update(config.copy(halfwayVoice = false))
+        assertEquals(listOf(Cue.Midpoint(false)), runFor(10_000))
     }
 
     @Test fun unloadDropsTheWorkout() {

@@ -19,6 +19,8 @@ data class TimerConfig(
     val prepareAfterPause: Boolean = true,
     val prepareAfterCall: Boolean = true,
     val barStyle: BarStyle = BarStyle.RING,
+    /** Says "Halfway there" after the midpoint beep. */
+    val halfwayVoice: Boolean = true,
 ) {
     /** Rest sits between rounds, so there is none after the last one. */
     val totalMinutes: Int get() = rounds * intervalMinutes + (rounds - 1) * restMinutes

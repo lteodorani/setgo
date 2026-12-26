@@ -2,10 +2,13 @@ package com.emom.timer.domain
 
 sealed interface Cue {
     data class RoundStart(val round: Int) : Cue
-    data object Midpoint : Cue
+    data class Midpoint(val voice: Boolean) : Cue
     data object TenSecondsLeft : Cue
     data class Countdown(val secondsLeft: Int) : Cue
     data object Finished : Cue
+
+    /** Ends a countdown to get ready that leads back into the middle of a round. */
+    data object Go : Cue
 }
 
 data class TimedCue(val atMs: Long, val cue: Cue)
@@ -13,10 +16,11 @@ data class TimedCue(val atMs: Long, val cue: Cue)
 object CueSchedule {
     /** All cues of the workout in time order. Rest has no midpoint beep. */
     fun forTimeline(timeline: WorkoutTimeline): List<TimedCue> = buildList {
+        val midpoint = Cue.Midpoint(voice = timeline.config.halfwayVoice)
         for (segment in timeline.segments) {
             if (segment.phase == Phase.WORK) {
                 add(TimedCue(segment.startMs, Cue.RoundStart(segment.round)))
-                add(TimedCue(segment.startMs + segment.durationMs / 2, Cue.Midpoint))
+                add(TimedCue(segment.startMs + segment.durationMs / 2, midpoint))
             }
             add(TimedCue(segment.endMs - 10_000, Cue.TenSecondsLeft))
             for (seconds in 3 downTo 1) {

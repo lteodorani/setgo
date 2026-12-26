@@ -51,6 +51,7 @@
     <string name="rest">Rest between rounds</string>
     <string name="minutes_value">%1$d min</string>
     <string name="seconds_value">%1$d s</string>
+    <string name="halfway_voice">“Halfway there” voice</string>
     <string name="prepare">Get-ready countdown</string>
     <string name="prepare_at_start">At the start</string>
     <string name="prepare_after_pause">After a pause</string>

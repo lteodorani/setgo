@@ -52,6 +52,9 @@ class WorkoutEngine(private val clock: () -> Long) {
     /** Next lead-in beep, in seconds left; 0 when none remain. */
     private var nextLeadInBeep = 0
 
+    /** Workout time at which the current lead-in hands over, until that has been signalled. */
+    private var goAtMs: Long? = null
+
     /** True while a phone call, rather than the user, is what paused the workout. */
     var pausedByCall = false
         private set
@@ -61,7 +64,7 @@ class WorkoutEngine(private val clock: () -> Long) {
         cues = CueSchedule.forTimeline(timeline)
         set(timeline, Status.READY, elapsedMs = 0)
         nextCue = 0
-        nextLeadInBeep = 0
+        clearLeadIn()
         pausedByCall = false
     }
 
@@ -75,8 +78,12 @@ class WorkoutEngine(private val clock: () -> Long) {
         if (clean.id != s.timeline.config.id) return
         val active = s.status == Status.RUNNING || s.status == Status.PAUSED
         when {
-            clean.hasSameSchedule(s.timeline.config) ->
-                _state.value = s.copy(timeline = WorkoutTimeline(clean))
+            clean.hasSameSchedule(s.timeline.config) -> {
+                val timeline = WorkoutTimeline(clean)
+                // Same schedule, so the same number of cues: nextCue stays valid.
+                cues = CueSchedule.forTimeline(timeline)
+                _state.value = s.copy(timeline = timeline)
+            }
             !active -> load(clean)
         }
     }
@@ -112,7 +119,7 @@ class WorkoutEngine(private val clock: () -> Long) {
     fun reset() {
         val s = _state.value ?: return
         pausedByCall = false
-        nextLeadInBeep = 0
+        clearLeadIn()
         set(s.timeline, Status.READY, elapsedMs = 0)
     }
 
@@ -153,6 +160,11 @@ class WorkoutEngine(private val clock: () -> Long) {
             val timed = cues[nextCue++]
             if (elapsed - timed.atMs <= CUE_TOLERANCE_MS) due += timed.cue
         }
+        goAtMs?.let { at ->
+            // A round start has a signal of its own.
+            if (elapsed - at <= CUE_TOLERANCE_MS && due.none { it is Cue.RoundStart }) due += Cue.Go
+            goAtMs = null
+        }
         if (elapsed >= s.timeline.totalMs) set(s.timeline, Status.FINISHED, s.timeline.totalMs)
         return due
     }
@@ -176,8 +188,14 @@ class WorkoutEngine(private val clock: () -> Long) {
         else set(s.timeline, Status.RUNNING, s.elapsedAt(now), s.leadInAt(now))
     }
 
+    private fun clearLeadIn() {
+        nextLeadInBeep = 0
+        goAtMs = null
+    }
+
     private fun startWithLeadIn(timeline: WorkoutTimeline, elapsedMs: Long) {
         nextLeadInBeep = 3
+        goAtMs = elapsedMs
         set(timeline, Status.RUNNING, elapsedMs, timeline.config.prepareSeconds * 1_000L)
     }
 

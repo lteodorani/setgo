@@ -30,6 +30,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.emom.timer.R
 import com.emom.timer.domain.TimerConfig
@@ -112,6 +113,11 @@ fun EditTimerScreen(
                 )
             }
             item {
+                Toggle(stringResource(R.string.halfway_voice), draft.halfwayVoice, indent = 0.dp) {
+                    draft = draft.copy(halfwayVoice = it)
+                }
+            }
+            item {
                 Stepper(
                     stringResource(R.string.prepare),
                     draft.prepareSeconds,
@@ -185,13 +191,23 @@ private fun Stepper(
 }
 
 @Composable
-private fun Toggle(label: String, checked: Boolean, onChange: (Boolean) -> Unit) = Row(
+private fun Toggle(
+    label: String,
+    checked: Boolean,
+    indent: Dp = 16.dp,
+    onChange: (Boolean) -> Unit,
+) = Row(
     Modifier
         .fillMaxWidth()
         .toggleable(checked, role = Role.Switch, onValueChange = onChange)
-        .padding(start = 16.dp, top = 4.dp, bottom = 4.dp),
+        .padding(start = indent, top = 4.dp, bottom = 4.dp),
     verticalAlignment = Alignment.CenterVertically,
 ) {
-    Text(label, Modifier.weight(1f))
+    Text(
+        label,
+        Modifier.weight(1f),
+        style = if (indent == 0.dp) MaterialTheme.typography.titleMedium
+        else MaterialTheme.typography.bodyLarge,
+    )
     Switch(checked, onCheckedChange = null)
 }

@@ -31,13 +31,13 @@ The app runs on Android 8.0 (API 26) and later.
 
 | When | Cue |
 |---|---|
-| Round starts | Voice: "Round N" |
-| Midpoint of the interval (30 s left for 1 min) | Beep |
+| Round starts | Long high note, then voice: "Round N" |
+| Midpoint of the interval (30 s left for 1 min) | Beep, then voice: "Halfway there" (can be turned off per timer) |
 | 10 s left | Voice: "10 seconds left" |
-| 3, 2 and 1 s left | One beep each |
-| End of the last round | Voice: "Finished!" |
+| 3, 2 and 1 s left | One low note each, like starting lights |
+| End of the last round | Long high note, then voice: "Finished!" |
 
-Rest plays the 10 s and 3-2-1 cues only, and the countdown to get ready just the 3-2-1 beeps. Cues follow the media volume, briefly lower other audio, and are skipped when Android refuses audio focus, for example during a call. Without an English text-to-speech voice, a longer beep replaces the voice.
+Rest plays the 10 s and 3-2-1 cues only, and the countdown to get ready just the 3-2-1 notes, plus the high note when it leads back into a round. Cues follow the media volume, briefly lower other audio, and are skipped when Android refuses audio focus, for example during a call. Without an English text-to-speech voice, a beep replaces "10 seconds left" and the other cues keep only their notes.
 
 ## Architecture
 

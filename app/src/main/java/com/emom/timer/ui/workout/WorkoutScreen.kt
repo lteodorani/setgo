@@ -177,12 +177,13 @@ private fun ClockArea(
             else SegmentedProgress(timeline, barColor, track, bar) { state.elapsedAt(now.value) }
         }
         Spacer(Modifier.height(16.dp))
-        val note = timeline.config.noteFor(segment.round)
-        if (note.isNotEmpty() && !resting) {
+        if (timeline.config.notes.isNotEmpty()) {
+            // Always two lines tall, so the clock stays put whatever each round's note is.
             Text(
-                note,
+                if (resting) "" else timeline.config.noteFor(segment.round),
                 style = MaterialTheme.typography.headlineSmall,
                 textAlign = TextAlign.Center,
+                minLines = 2,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
