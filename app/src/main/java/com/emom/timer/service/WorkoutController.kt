@@ -10,7 +10,9 @@ import com.emom.timer.domain.Status
 import com.emom.timer.domain.TimerConfig
 import com.emom.timer.domain.WorkoutEngine
 import com.emom.timer.domain.WorkoutState
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 /** App-wide owner of the current workout. The UI and the service both act through it. */
 class WorkoutController(private val context: Context, private val cuePlayer: CuePlayer) {
@@ -25,10 +27,45 @@ class WorkoutController(private val context: Context, private val cuePlayer: Cue
         cuePlayer.warmUp()
     }
 
+    /** Whether the service should stay for the headset buttons while no workout is in progress. */
+    private val _held = MutableStateFlow(false)
+    internal val held: StateFlow<Boolean> = _held.asStateFlow()
+
+    /** The running service, which must not be started again: from the background that can fail. */
+    internal var service: WorkoutService? = null
+
     /** Must be called while the app is visible or its service is already in the foreground. */
     fun start() {
         engine.start()
+        _held.value = true
+        ensureService()
+    }
+
+    /** Lets headset buttons reach the open timer, if it wants them, even before it is started. */
+    fun hold() {
+        if (state.value?.timeline?.config?.headsetControls != true) return
+        _held.value = true
+        ensureService()
+    }
+
+    /** Gives headset buttons back, unless a workout is in progress. */
+    fun release() {
+        if (!isActive) _held.value = false
+    }
+
+    private fun ensureService() {
+        if (service != null) return
         ContextCompat.startForegroundService(context, Intent(context, WorkoutService::class.java))
+    }
+
+    fun onHeadsetCommand(command: HeadsetCommand) {
+        val status = state.value?.status ?: return
+        when (command) {
+            HeadsetCommand.TOGGLE -> toggle()
+            HeadsetCommand.RESET -> if (status == Status.READY) return else reset()
+            HeadsetCommand.IGNORE -> return
+        }
+        cuePlayer.acknowledge()
     }
 
     fun toggle() = if (state.value?.status == Status.RUNNING) engine.pause() else start()

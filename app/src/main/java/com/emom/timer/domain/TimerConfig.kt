@@ -21,6 +21,8 @@ data class TimerConfig(
     val barStyle: BarStyle = BarStyle.RING,
     /** Says "Halfway there" after the midpoint beep. */
     val halfwayVoice: Boolean = true,
+    /** While this timer is open, headset buttons control it instead of the music. */
+    val headsetControls: Boolean = true,
 ) {
     /** Rest sits between rounds, so there is none after the last one. */
     val totalMinutes: Int get() = rounds * intervalMinutes + (rounds - 1) * restMinutes

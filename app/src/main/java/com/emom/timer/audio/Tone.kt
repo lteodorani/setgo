@@ -3,6 +3,8 @@ package com.emom.timer.audio
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import android.os.Handler
+import android.os.Looper
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.exp
@@ -11,12 +13,25 @@ import kotlin.math.sin
 
 private const val SAMPLE_RATE = 44_100
 
-/** A short generated note, kept in memory so it starts without decoding or loading. */
-class Tone(attributes: AudioAttributes, frequencyHz: Int, durationMs: Int) {
+/** Generous, so that a note is not cut short on slow outputs such as Bluetooth. */
+private const val OUTPUT_LATENCY_MS = 400L
+
+/** A short sound, kept in memory so it starts without decoding or loading. */
+class Tone(attributes: AudioAttributes, samples: ShortArray) {
+    constructor(attributes: AudioAttributes, frequencyHz: Int, durationMs: Int) :
+        this(attributes, renderTone(frequencyHz, durationMs))
+
     private val track: AudioTrack
+    private val handler = Handler(Looper.getMainLooper())
+    private val durationMs = samples.size * 1_000L / SAMPLE_RATE
+
+    /**
+     * A finished track still counts as playing until stopped. Android would then not notice the
+     * next sound as a new one, which decides who gets headset buttons.
+     */
+    private val stop = Runnable { track.stop() }
 
     init {
-        val samples = renderTone(frequencyHz, durationMs)
         track = AudioTrack.Builder()
             .setAudioAttributes(attributes)
             .setAudioFormat(
@@ -32,10 +47,13 @@ class Tone(attributes: AudioAttributes, frequencyHz: Int, durationMs: Int) {
         track.write(samples, 0, samples.size)
     }
 
-    fun play() {
+    /** With [keepActive], Android goes on treating the app as playing after the sound ends. */
+    fun play(keepActive: Boolean = false) {
         track.stop()
         track.reloadStaticData()
         track.play()
+        handler.removeCallbacks(stop)
+        if (!keepActive) handler.postDelayed(stop, durationMs + OUTPUT_LATENCY_MS)
     }
 }
 

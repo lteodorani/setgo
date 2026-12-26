@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -37,6 +38,8 @@ fun AppNavigation(viewModel: AppViewModel, timers: List<TimerConfig>, settings: 
             val active = workout
                 ?.takeIf { it.status == Status.RUNNING || it.status == Status.PAUSED }
                 ?.timeline?.config
+            // Leaving a timer that is not in progress gives headset buttons back to the music.
+            LaunchedEffect(Unit) { controller.release() }
             TimerListScreen(
                 timers = timers,
                 active = active,
@@ -45,6 +48,8 @@ fun AppNavigation(viewModel: AppViewModel, timers: List<TimerConfig>, settings: 
                         controller.reset()
                         controller.load(timer)
                     }
+                    // Right away: the screen itself only resumes once its opening animation ends.
+                    controller.hold()
                     nav.navigate("workout/${timer.id}") { launchSingleTop = true }
                 },
                 onNew = { nav.navigate("edit/new") { launchSingleTop = true } },
@@ -69,6 +74,11 @@ fun AppNavigation(viewModel: AppViewModel, timers: List<TimerConfig>, settings: 
             // After process death the screen is restored but the workout is gone: load it again.
             LaunchedEffect(Unit) {
                 if (controller.state.value == null) timers.find { it.id == id }?.let(controller::load)
+            }
+            val config = workout?.timeline?.config
+            LifecycleResumeEffect(config?.id, config?.headsetControls) {
+                controller.hold()
+                onPauseOrDispose {}
             }
             val toggle = rememberToggle(viewModel)
             val castAvailable by viewModel.castAvailable.collectAsStateWithLifecycle()

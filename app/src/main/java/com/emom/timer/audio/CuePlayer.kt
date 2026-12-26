@@ -27,6 +27,7 @@ class CuePlayer(context: Context) {
     private val countdown by lazy { Tone(toneAttributes, frequencyHz = 660, durationMs = 300) }
     private val go by lazy { Tone(toneAttributes, frequencyHz = 1_320, durationMs = 800) }
     private val midpoint by lazy { Tone(toneAttributes, frequencyHz = 1_047, durationMs = 220) }
+    private val acknowledgement by lazy { Tone(toneAttributes, frequencyHz = 880, durationMs = 100) }
     private val voiceFallback by lazy { Tone(toneAttributes, frequencyHz = 1_760, durationMs = 500) }
 
     private enum class Voice { OFF, STARTING, READY, UNAVAILABLE }
@@ -73,6 +74,9 @@ class CuePlayer(context: Context) {
         tone.play()
         if (thenSay != null) handler.postDelayed({ speak(thenSay) }, leadMs)
     }
+
+    /** Confirms a headset button without the need to look at the phone. */
+    fun acknowledge() = play(acknowledgement)
 
     private fun onVoiceInit(status: Int) {
         val engine = tts

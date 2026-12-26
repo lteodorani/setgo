@@ -118,6 +118,13 @@ fun EditTimerScreen(
                 }
             }
             item {
+                Toggle(
+                    stringResource(R.string.headset_controls),
+                    draft.headsetControls,
+                    indent = 0.dp,
+                ) { draft = draft.copy(headsetControls = it) }
+            }
+            item {
                 Stepper(
                     stringResource(R.string.prepare),
                     draft.prepareSeconds,

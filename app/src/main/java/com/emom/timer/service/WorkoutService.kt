@@ -23,6 +23,7 @@ import com.emom.timer.domain.WorkoutState
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
@@ -36,6 +37,7 @@ class WorkoutService : LifecycleService() {
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "emom:workout")
             .apply { setReferenceCounted(false) }
     }
+    private val headset by lazy { HeadsetControls(this, controller::onHeadsetCommand) }
     private var ticker: Job? = null
 
     override fun onCreate() {
@@ -51,6 +53,7 @@ class WorkoutService : LifecycleService() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         super.onStartCommand(intent, flags, startId)
+        controller.service = this
         // Android requires this after every startForegroundService call, even if we stop right away.
         ServiceCompat.startForeground(
             this,
@@ -60,7 +63,10 @@ class WorkoutService : LifecycleService() {
         )
         when (intent?.action) {
             ACTION_TOGGLE -> controller.toggle()
-            ACTION_STOP -> controller.reset()
+            ACTION_STOP -> {
+                controller.reset()
+                controller.release()
+            }
         }
         if (ticker == null) {
             ticker = lifecycleScope.launch { run() }
@@ -72,40 +78,65 @@ class WorkoutService : LifecycleService() {
         return Service.START_NOT_STICKY
     }
 
-    private suspend fun run(): Nothing = controller.state.collectLatest { state ->
-        when (state?.status) {
-            Status.RUNNING -> {
-                holdWakeLock(state)
-                var shown: Segment? = null
-                while (true) {
-                    controller.poll().forEach(app.cuePlayer::play)
-                    val segment = state.segmentNow()
-                    if (segment != shown) {
-                        notifications.notify(NOTIFICATION_ID, notification(state))
-                        shown = segment
+    private suspend fun run() {
+        combine(controller.state, controller.held, ::Pair).collectLatest { (state, held) ->
+            val headsetWanted = held && state?.timeline?.config?.headsetControls == true
+            if (headsetWanted) headset.hold(running = state.status == Status.RUNNING)
+            else headset.release()
+
+            when (state?.status) {
+                Status.RUNNING -> {
+                    holdWakeLock(state)
+                    var shown: Segment? = null
+                    while (true) {
+                        controller.poll().forEach(app.cuePlayer::play)
+                        val segment = state.segmentNow()
+                        if (segment != shown) {
+                            show(state)
+                            shown = segment
+                        }
+                        delay((controller.millisToNextEvent() ?: 1).coerceAtLeast(1))
                     }
-                    delay((controller.millisToNextEvent() ?: 1).coerceAtLeast(1))
                 }
-            }
-            Status.PAUSED -> {
-                // Stay awake through a call, so the workout resumes the moment it ends.
-                if (controller.pausedByCall) wakeLock.acquire(MAX_CALL_MS) else releaseWakeLock()
-                notifications.notify(NOTIFICATION_ID, notification(state))
-            }
-            else -> {
-                if (state?.status == Status.FINISHED) {
-                    notifications.notify(NOTIFICATION_ID, notification(state))
+                Status.PAUSED -> {
+                    // Stay awake through a call, so the workout resumes the moment it ends.
+                    if (controller.pausedByCall) wakeLock.acquire(MAX_CALL_MS) else releaseWakeLock()
+                    show(state)
+                }
+                else -> {
+                    if (state != null) show(state)
                     // Android silences background apps without a service: let the last cue play.
-                    delay(LAST_CUE_MS)
+                    if (state?.status == Status.FINISHED) delay(LAST_CUE_MS)
+                    releaseWakeLock()
+                    if (headsetWanted) {
+                        delay(IDLE_TIMEOUT_MS)
+                        controller.release()
+                    } else {
+                        stop()
+                    }
                 }
-                releaseWakeLock()
-                ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
-                stopSelf()
             }
         }
     }
 
+    private fun show(state: WorkoutState) =
+        notifications.notify(NOTIFICATION_ID, notification(state))
+
+    private fun stop() {
+        if (controller.service === this) controller.service = null
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
+    /** Swiping the app away ends the wait for headset buttons, but not a workout. */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        controller.release()
+        super.onTaskRemoved(rootIntent)
+    }
+
     override fun onDestroy() {
+        if (controller.service === this) controller.service = null
+        headset.release()
         releaseWakeLock()
         super.onDestroy()
     }
@@ -145,6 +176,7 @@ class WorkoutService : LifecycleService() {
         val running = state.status == Status.RUNNING
         val phase = when {
             state.status == Status.FINISHED -> R.string.finished
+            state.status == Status.READY -> R.string.ready
             !running -> R.string.paused
             else -> when (position.segment.phase) {
                 Phase.PREPARE -> R.string.phase_prepare
@@ -159,13 +191,18 @@ class WorkoutService : LifecycleService() {
         )
         builder.setContentTitle(state.timeline.config.name)
             .setContentText("$round · ${getString(phase)}")
-        if (state.status == Status.FINISHED) return builder.setShowWhen(false).build()
+        val idle = state.status == Status.READY || state.status == Status.FINISHED
+        val toggle = if (running) R.string.pause else if (idle) R.string.start else R.string.resume
         builder.addAction(
                 if (running) R.drawable.ic_pause else R.drawable.ic_play,
-                getString(if (running) R.string.pause else R.string.resume),
+                getString(toggle),
                 action(ACTION_TOGGLE),
             )
-            .addAction(R.drawable.ic_stop, getString(R.string.stop), action(ACTION_STOP))
+            .addAction(
+                R.drawable.ic_stop,
+                getString(if (idle) R.string.close else R.string.stop),
+                action(ACTION_STOP),
+            )
         if (running) {
             builder.setUsesChronometer(true)
                 .setChronometerCountDown(true)
@@ -187,6 +224,7 @@ class WorkoutService : LifecycleService() {
         const val CHANNEL_ID = "workout"
         const val NOTIFICATION_ID = 1
         const val LAST_CUE_MS = 4_000L
+        const val IDLE_TIMEOUT_MS = 30 * 60_000L
         const val MAX_CALL_MS = 3 * 60 * 60_000L
         const val ACTION_TOGGLE = "com.emom.timer.TOGGLE"
         const val ACTION_STOP = "com.emom.timer.STOP"

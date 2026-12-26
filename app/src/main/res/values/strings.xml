@@ -12,6 +12,7 @@
     <string name="pause">Pause</string>
     <string name="resume">Resume</string>
     <string name="stop">Stop</string>
+    <string name="close">Close</string>
     <string name="reset">Reset</string>
     <string name="paused">Paused</string>
     <string name="phase_prepare">Get ready</string>
@@ -52,6 +53,7 @@
     <string name="minutes_value">%1$d min</string>
     <string name="seconds_value">%1$d s</string>
     <string name="halfway_voice">“Halfway there” voice</string>
+    <string name="headset_controls">Headset buttons: timer priority</string>
     <string name="prepare">Get-ready countdown</string>
     <string name="prepare_at_start">At the start</string>
     <string name="prepare_after_pause">After a pause</string>
