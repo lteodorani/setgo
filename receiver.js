@@ -64,8 +64,9 @@ function layout() {
   $('name').textContent = s.name;
   $('total').textContent = `${Math.round(s.totalMs / 60000)} min`;
 
-  // A rest timer is a single countdown: no rounds or total worth showing.
-  $('hud').hidden = s.mode === 'REST';
+  // A rest timer is a single countdown: it counts sets, and has no total worth showing.
+  $('count').textContent = s.mode === 'REST' ? 'Sets done' : 'Round';
+  document.querySelectorAll('.emom').forEach((item) => { item.hidden = s.mode === 'REST'; });
 
   const count = s.barStyle.startsWith('SEGMENTED') ? s.rounds : 1;
   const bar = $('bar');
@@ -117,7 +118,7 @@ function draw() {
   const phases = { PREPARE: 'Get ready', WORK: 'Work', REST: 'Rest' };
   setText('phase', statuses[s.status] ?? phases[kind]);
   setText('clock', formatSeconds(Math.ceil(remaining / 1000)));
-  setText('round', `${phase.round}/${s.rounds}`);
+  setText('round', s.mode === 'REST' ? `${s.setsDone}` : `${phase.round}/${s.rounds}`);
   setText('elapsed', formatSeconds(Math.floor(elapsed / 1000)));
   setText('note', phase.phase === 'REST' ? '' : s.notes[phase.round - 1] ?? '');
 
@@ -185,6 +186,7 @@ function demo(params) {
     leadInTotalMs: 10000,
     totalMs: startMs,
     rounds,
+    setsDone: 3,
     phases,
     notes: Array(rounds).fill('10 burpees + 15 squats'),
     barStyle: (params.get('style') ?? 'ring').toUpperCase(),
