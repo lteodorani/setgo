@@ -36,6 +36,7 @@ class CastSnapshotTest {
         assertEquals("10000", text("leadInTotalMs"))
         assertEquals("180000", text("totalMs"))
         assertEquals("2", text("rounds"))
+        assertEquals("0", text("setsDone"))
         assertEquals("SEGMENTED_RING", text("barStyle"))
         assertEquals("10 squats", json.getValue("notes").jsonArray[0].jsonPrimitive.content)
         assertEquals("#C6FF00", json.getValue("colors").jsonObject.getValue("accent").jsonPrimitive.content)

@@ -15,9 +15,12 @@ enum class Status { READY, RUNNING, PAUSED, FINISHED }
 data class WorkoutState(
     val timeline: WorkoutTimeline,
     val status: Status,
+    /** Rest timers only: each start of a rest marks a set as done. */
+    val setsDone: Int,
     private val baseElapsedMs: Long,
     private val baseLeadInMs: Long,
-    private val anchorMs: Long,
+    /** When this snapshot was taken. */
+    val anchorMs: Long,
 ) {
     private fun sinceAnchor(nowMs: Long): Long =
         if (status == Status.RUNNING) (nowMs - anchorMs).coerceAtLeast(0) else 0
@@ -59,13 +62,30 @@ class WorkoutEngine(private val clock: () -> Long) {
     var pausedByCall = false
         private set
 
+    /** A change of schedule made during a workout, for the next start. */
+    private var pendingEdit: TimerConfig? = null
+
+    /** Opening the same rest timer again soon goes on counting its sets. */
     fun load(config: TimerConfig) {
-        val timeline = WorkoutTimeline(config.forWorkout())
-        cues = CueSchedule.forTimeline(timeline)
-        set(timeline, Status.READY, elapsedMs = 0)
+        val clean = config.forWorkout()
+        makeReady(clean, setsSoFar(clean))
+    }
+
+    private fun makeReady(config: TimerConfig, setsDone: Int) {
+        val timeline = WorkoutTimeline(config)
+        cues = CueSchedule.forTimeline(timeline, setsDone)
         nextCue = 0
         clearLeadIn()
         pausedByCall = false
+        pendingEdit = null
+        set(timeline, Status.READY, elapsedMs = 0, setsDone = setsDone)
+    }
+
+    /** The sets counted for [config], unless they belong to an earlier training session. */
+    private fun setsSoFar(config: TimerConfig): Int {
+        val s = _state.value ?: return 0
+        val sameTimer = s.timeline.config.id == config.id && config.mode == TimerMode.REST
+        return if (sameTimer && clock() - s.anchorMs <= SESSION_GAP_MS) s.setsDone else 0
     }
 
     /**
@@ -81,15 +101,18 @@ class WorkoutEngine(private val clock: () -> Long) {
             clean.hasSameSchedule(s.timeline.config) -> {
                 val timeline = WorkoutTimeline(clean)
                 // Same schedule, so the same number of cues: nextCue stays valid.
-                cues = CueSchedule.forTimeline(timeline)
+                cues = CueSchedule.forTimeline(timeline, s.setsDone)
+                pendingEdit = null
                 _state.value = s.copy(timeline = timeline)
             }
-            !active -> load(clean)
+            active -> pendingEdit = clean
+            else -> load(clean)
         }
     }
 
     /** Drops the workout altogether. */
     fun unload() {
+        pendingEdit = null
         pausedByCall = false
         _state.value = null
     }
@@ -101,9 +124,11 @@ class WorkoutEngine(private val clock: () -> Long) {
             Status.RUNNING -> return
             Status.PAUSED -> resume(s, withLeadIn = s.timeline.config.prepareAfterPause)
             Status.READY, Status.FINISHED -> {
-                nextCue = 0
-                if (s.timeline.config.prepareAtStart) startWithLeadIn(s.timeline, elapsedMs = 0)
-                else set(s.timeline, Status.RUNNING, elapsedMs = 0)
+                val config = pendingEdit ?: s.timeline.config
+                makeReady(config, if (config.mode == TimerMode.REST) setsSoFar(config) + 1 else 0)
+                val timeline = _state.value!!.timeline
+                if (config.prepareAtStart) startWithLeadIn(timeline, elapsedMs = 0)
+                else set(timeline, Status.RUNNING, elapsedMs = 0)
             }
         }
         pausedByCall = false
@@ -116,11 +141,11 @@ class WorkoutEngine(private val clock: () -> Long) {
         set(s.timeline, Status.PAUSED, s.elapsedAt(now), s.leadInAt(now))
     }
 
+    /** Back to the beginning. Cutting a rest short keeps the count of sets; a further reset clears it. */
     fun reset() {
         val s = _state.value ?: return
-        pausedByCall = false
-        clearLeadIn()
-        set(s.timeline, Status.READY, elapsedMs = 0)
+        val active = s.status == Status.RUNNING || s.status == Status.PAUSED
+        makeReady(pendingEdit ?: s.timeline.config, if (active) s.setsDone else 0)
     }
 
     fun onCallStarted() {
@@ -204,11 +229,15 @@ class WorkoutEngine(private val clock: () -> Long) {
         status: Status,
         elapsedMs: Long,
         leadInMs: Long = 0,
+        setsDone: Int = _state.value?.setsDone ?: 0,
     ) {
-        _state.value = WorkoutState(timeline, status, elapsedMs, leadInMs, clock())
+        _state.value = WorkoutState(timeline, status, setsDone, elapsedMs, leadInMs, clock())
     }
 
     companion object {
         const val CUE_TOLERANCE_MS = 700L
+
+        /** After this long without a rest, counting sets starts over. */
+        const val SESSION_GAP_MS = 30 * 60_000L
     }
 }

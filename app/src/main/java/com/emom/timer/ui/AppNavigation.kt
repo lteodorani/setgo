@@ -44,10 +44,7 @@ fun AppNavigation(viewModel: AppViewModel, timers: List<TimerConfig>, settings: 
                 timers = timers,
                 active = active,
                 onOpen = { timer ->
-                    if (timer.id != active?.id) {
-                        controller.reset()
-                        controller.load(timer)
-                    }
+                    if (timer.id != active?.id) controller.load(timer)
                     // Right away: the screen itself only resumes once its opening animation ends.
                     controller.hold()
                     nav.navigate("workout/${timer.id}") { launchSingleTop = true }

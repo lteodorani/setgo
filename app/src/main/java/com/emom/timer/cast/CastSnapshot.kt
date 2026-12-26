@@ -22,6 +22,7 @@ data class CastSnapshot(
     val leadInTotalMs: Long,
     val totalMs: Long,
     val rounds: Int,
+    val setsDone: Int,
     val phases: List<PhaseInfo>,
     val notes: List<String>,
     val barStyle: BarStyle,
@@ -50,6 +51,7 @@ data class CastSnapshot(
                 leadInTotalMs = maxOf(timeline.config.prepareSeconds * 1_000L, state.leadInAt(nowMs)),
                 totalMs = timeline.totalMs,
                 rounds = timeline.config.rounds,
+                setsDone = state.setsDone,
                 phases = timeline.segments.map {
                     PhaseInfo(it.phase, it.round, it.startMs, it.durationMs)
                 },

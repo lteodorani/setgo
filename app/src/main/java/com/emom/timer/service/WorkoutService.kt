@@ -193,13 +193,11 @@ class WorkoutService : LifecycleService() {
                 Phase.REST -> R.string.phase_rest
             }
         }
-        val round = getString(
-            R.string.round_of,
-            position.segment.round,
-            state.timeline.config.rounds,
-        )
+        val count =
+            if (resting) getString(R.string.sets_count, state.setsDone)
+            else getString(R.string.round_of, position.segment.round, state.timeline.config.rounds)
         builder.setContentTitle(state.timeline.config.name)
-            .setContentText(if (resting) getString(phase) else "$round · ${getString(phase)}")
+            .setContentText("$count · ${getString(phase)}")
         val idle = state.status == Status.READY || state.status == Status.FINISHED
         val toggle = if (running) R.string.pause else if (idle) R.string.start else R.string.resume
         builder.addAction(

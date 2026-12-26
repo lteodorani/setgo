@@ -59,10 +59,11 @@ class WorkoutController(private val context: Context, private val cuePlayer: Cue
     }
 
     fun onHeadsetCommand(command: HeadsetCommand) {
-        val status = state.value?.status ?: return
+        val state = state.value ?: return
         when (command) {
             HeadsetCommand.TOGGLE -> toggle()
-            HeadsetCommand.RESET -> if (status == Status.READY) return else reset()
+            HeadsetCommand.RESET ->
+                if (state.status == Status.READY && state.setsDone == 0) return else reset()
             HeadsetCommand.IGNORE -> return
         }
         cuePlayer.acknowledge()

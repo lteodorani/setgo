@@ -13,6 +13,7 @@ class WorkoutEngineTest {
 
     private val elapsed get() = engine.state.value!!.elapsedAt(now)
     private val leadIn get() = engine.state.value!!.leadInAt(now)
+    private val sets get() = engine.state.value!!.setsDone
     private val status get() = engine.state.value!!.status
 
     /** Advances the way the service does: sleep until the next event, then poll. */
@@ -265,16 +266,17 @@ class WorkoutEngineTest {
         assertEquals(listOf(Cue.TenSecondsLeft), runFor(20_000))
     }
 
-    private val restCues = listOf(
-        Cue.TenSecondsLeft, Cue.Countdown(3), Cue.Countdown(2), Cue.Countdown(1), Cue.RestOver,
+    private fun restCues(nextSet: Int) = listOf(
+        Cue.TenSecondsLeft, Cue.Countdown(3), Cue.Countdown(2), Cue.Countdown(1), Cue.RestOver(nextSet),
     )
 
     @Test fun aRestTimerStartsAtOnceAndAgainAfterEachSet() {
         engine.load(TimerConfig("id", "t", mode = TimerMode.REST, restSeconds = 90))
-        repeat(2) {
+        for (set in 1..2) {
             engine.start()
+            assertEquals(set, sets)
             assertEquals(0, leadIn)
-            assertEquals(restCues, runFor(90_000))
+            assertEquals(restCues(nextSet = set + 1), runFor(90_000))
             assertEquals(Status.FINISHED, status)
             now += 45_000
         }
@@ -293,7 +295,47 @@ class WorkoutEngineTest {
         engine.onCallEnded()
         assertEquals(0, leadIn)
         assertEquals(30_000, elapsed)
-        assertEquals(restCues, runFor(30_000))
+        assertEquals(restCues(nextSet = 2), runFor(30_000))
+        assertEquals(1, sets)
+    }
+
+    @Test fun cuttingARestShortKeepsTheCountAndASecondResetClearsIt() {
+        engine.load(TimerConfig("id", "t", mode = TimerMode.REST))
+        engine.start()
+        engine.reset()
+        assertEquals(1, sets)
+        engine.start()
+        runFor(90_000)
+        assertEquals(2, sets)
+        engine.reset()
+        assertEquals(0, sets)
+    }
+
+    @Test fun setsAreCountedPerTimerAndSession() {
+        val config = TimerConfig("id", "t", mode = TimerMode.REST)
+        engine.load(config)
+        engine.start()
+        runFor(90_000)
+        engine.load(config)
+        assertEquals(1, sets)
+        now += 31 * 60_000
+        engine.start()
+        assertEquals(1, sets)
+        runFor(90_000)
+        engine.load(config.copy(id = "other"))
+        assertEquals(0, sets)
+    }
+
+    @Test fun aNewRestLengthAppliesFromTheNextRest() {
+        val config = TimerConfig("id", "t", mode = TimerMode.REST, restSeconds = 60)
+        engine.load(config)
+        engine.start()
+        engine.update(config.copy(restSeconds = 30))
+        runFor(60_000)
+        assertEquals(Status.FINISHED, status)
+        engine.start()
+        assertEquals(30_000, engine.state.value!!.timeline.totalMs)
+        assertEquals(2, sets)
     }
 
     @Test fun unloadDropsTheWorkout() {

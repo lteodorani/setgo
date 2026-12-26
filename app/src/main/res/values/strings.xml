@@ -22,12 +22,14 @@
     <string name="finished">Finished!</string>
     <string name="rest_over">Rest over</string>
     <string name="round_of">Round %1$d/%2$d</string>
+    <string name="sets_count">Sets done: %1$d</string>
     <string name="tap_to_start">Tap the clock to start</string>
     <string name="tap_to_pause">Tap the clock to pause</string>
     <string name="tap_to_resume">Tap the clock to resume</string>
     <string name="tap_to_restart">Tap the clock to go again</string>
     <string name="tap_to_rest_again">Tap the clock after your next set</string>
     <string name="hud_round">Round</string>
+    <string name="hud_sets">Sets done</string>
     <string name="hud_elapsed">Elapsed</string>
     <string name="hud_total">Total</string>
 
@@ -54,7 +56,7 @@
     <string name="mode_emom">EMOM</string>
     <string name="mode_emom_help">Rounds that start on a fixed interval.</string>
     <string name="mode_rest">Rest timer</string>
-    <string name="mode_rest_help">One countdown to rest between sets. Start it after each set, from the app or your headset.</string>
+    <string name="mode_rest_help">One countdown to rest between sets. Start it after each set, from the app or your headset: it also counts your sets.</string>
     <string name="rest_length">Rest</string>
     <string name="rest_length_help">Starts as soon as you tap or press.</string>
     <string name="interval">Interval</string>

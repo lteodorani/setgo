@@ -63,7 +63,7 @@ class CuePlayer(context: Context) {
         when (cue) {
             is Cue.RoundStart -> play(go, thenSay = "Round ${cue.round}", GO_LEAD_MS)
             Cue.Finished -> play(go, thenSay = "Finished!", GO_LEAD_MS)
-            Cue.RestOver -> play(go, thenSay = "Rest over", GO_LEAD_MS)
+            is Cue.RestOver -> play(go, thenSay = "Rest over. Set ${cue.nextSet}", GO_LEAD_MS)
             Cue.Go -> play(go)
             is Cue.Midpoint -> when {
                 cue.beep ->

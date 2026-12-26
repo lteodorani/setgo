@@ -69,8 +69,6 @@ fun WorkoutScreen(
     val running = state.status == Status.RUNNING
     KeepScreenOn(running)
     val now = rememberNow(state)
-    // A single countdown has no rounds or total worth showing next to the clock.
-    val isRestTimer = state.timeline.config.mode == TimerMode.REST
 
     Scaffold(
         topBar = { AppBar(state.timeline.config.name, onBack, appBarActions) },
@@ -88,7 +86,7 @@ fun WorkoutScreen(
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        if (!isRestTimer) Hud(state, now)
+                        Hud(state, now)
                         ResetButton(actions.reset)
                     }
                 }
@@ -98,7 +96,7 @@ fun WorkoutScreen(
                     verticalArrangement = Arrangement.spacedBy(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    if (!isRestTimer) Hud(state, now)
+                    Hud(state, now)
                     ClockArea(state, now, actions.toggle, Modifier.weight(1f).fillMaxWidth())
                     ResetButton(actions.reset)
                 }
@@ -280,6 +278,12 @@ private fun ClockText(
 @Composable
 private fun Hud(state: WorkoutState, now: State<Long>) {
     val timeline = state.timeline
+    if (timeline.config.mode == TimerMode.REST) {
+        Row(Modifier.fillMaxWidth()) {
+            HudItem(stringResource(R.string.hud_sets), state.setsDone.toString())
+        }
+        return
+    }
     val round by remember(state) {
         derivedStateOf { state.positionAt(now.value).segment.round }
     }

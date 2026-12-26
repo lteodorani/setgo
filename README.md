@@ -25,7 +25,7 @@ The app runs on Android 8.0 (API 26) and later.
 - Each round is one interval. Rest, if set, comes between rounds, never after the last: `total = rounds × interval + (rounds − 1) × rest`.
 - Tap the clock to start, pause and resume. Reset goes back to the beginning.
 - A countdown to get ready runs at the start, after a pause and after a call. Each timer sets its length (10 seconds by default) and which of the three it applies to. It does not count towards the total.
-- Each timer has its own progress style: ring, segmented ring (one segment per round), linear or segmented. Changing it, the name or the notes also updates a workout in progress; changes to interval, rounds or rest wait for the next start.
+- Each timer has its own progress style: ring, segmented ring (one segment per round), linear or segmented. Changing it, the name or the notes also updates a workout in progress; changes to type, interval, rounds or rest wait for the next start.
 - Deleting a saved timer also stops a workout in progress that was started from it.
 - Answering a call pauses the workout and hanging up resumes it. Ringing alone does not pause it, and a pause you chose stays paused.
 
@@ -41,11 +41,17 @@ Rest plays the 10 s and 3-2-1 cues only, and the countdown to get ready just the
 
 ### Rest timers
 
-A timer can instead be of type "Rest timer": a single countdown of 15 seconds to 10 minutes. Start it after a set, by tapping the clock or from a headset. It begins at once, without the countdown to get ready, and also resumes at once after a pause or a call. It plays the 10 s and 3-2-1 cues, then the long note and "Rest over". The next tap or press starts it again, so there is no need to reset.
+A timer can instead be of type "Rest timer": a single countdown of 15 seconds to 10 minutes. Start it after a set, by tapping the clock or from a headset. It begins at once, without the countdown to get ready, and also resumes at once after a pause or a call. It plays the 10 s and 3-2-1 cues, then the long note and "Rest over. Set N". The next tap or press starts it again, so there is no need to reset.
+
+It also counts sets: each start of a rest marks one as done. Reset during a rest cuts it short and keeps the count; reset again, or once the rest is over, to clear it. Opening another timer, or 30 minutes without a rest, starts a new count. The count is not saved: it is lost if Android closes the app.
 
 Switching a timer's type keeps the settings of the other type. In code, `TimerConfig.forWorkout()` leaves out the ones that do not apply.
 
 While the clock is running, the app also streams silence. Without it, a Bluetooth link falls asleep between cues and the first note after a pause comes late.
+
+## Default timers
+
+A new installation starts with an EMOM circuit and a rest timer (`TimerRepository.DEFAULT_TIMERS`). They can be edited and deleted like any other, and do not come back.
 
 ## Headset buttons
 

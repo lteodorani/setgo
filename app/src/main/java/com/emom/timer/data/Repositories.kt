@@ -2,6 +2,7 @@ package com.emom.timer.data
 
 import androidx.datastore.core.DataStore
 import com.emom.timer.domain.TimerConfig
+import com.emom.timer.domain.TimerMode
 import kotlinx.coroutines.flow.Flow
 
 class TimerRepository(private val store: DataStore<List<TimerConfig>>) {
@@ -21,7 +22,23 @@ class TimerRepository(private val store: DataStore<List<TimerConfig>>) {
     }
 
     companion object {
-        val DEFAULT_TIMERS = listOf(TimerConfig(id = "starter", name = "EMOM 10"))
+        private val CIRCUIT = listOf("10 burpees", "15 squats", "10 push-ups", "20 lunges")
+
+        /** What a new installation starts with. They can be edited and deleted like any other. */
+        val DEFAULT_TIMERS = listOf(
+            TimerConfig(
+                id = "default-emom",
+                name = "EMOM circuit",
+                rounds = 12,
+                notes = List(3) { CIRCUIT }.flatten(),
+            ),
+            TimerConfig(
+                id = "default-rest",
+                name = "Rest between sets",
+                mode = TimerMode.REST,
+                restSeconds = 90,
+            ),
+        )
     }
 }
 
