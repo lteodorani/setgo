@@ -64,6 +64,9 @@ function layout() {
   $('name').textContent = s.name;
   $('total').textContent = `${Math.round(s.totalMs / 60000)} min`;
 
+  // A rest timer is a single countdown: no rounds or total worth showing.
+  $('hud').hidden = s.mode === 'REST';
+
   const count = s.barStyle.startsWith('SEGMENTED') ? s.rounds : 1;
   const bar = $('bar');
   if (bar.dataset.style !== s.barStyle || bar.childElementCount !== count) {
@@ -110,7 +113,7 @@ function draw() {
   const remaining = leadIn > 0 ? leadIn : phase.startMs + phase.durationMs - elapsed;
   const progress = 1 - remaining / (leadIn > 0 ? s.leadInTotalMs : phase.durationMs);
 
-  const statuses = { READY: 'Ready', PAUSED: 'Paused', FINISHED: 'Finished!' };
+  const statuses = { READY: 'Ready', PAUSED: 'Paused', FINISHED: s.mode === 'REST' ? 'Rest over' : 'Finished!' };
   const phases = { PREPARE: 'Get ready', WORK: 'Work', REST: 'Rest' };
   setText('phase', statuses[s.status] ?? phases[kind]);
   setText('clock', formatSeconds(Math.ceil(remaining / 1000)));
@@ -153,13 +156,19 @@ requestAnimationFrame(tick);
 /**
  * Preview without a TV: index.html?demo, with optional parameters
  * style=linear|segmented|ring|segmented_ring, status=running|paused|ready|finished, t=<elapsed ms>, lead=<countdown ms left>, rounds, rest.
+ * mode=rest previews a rest timer of rest minutes.
  */
 function demo(params) {
   const rounds = Number(params.get('rounds') ?? 5);
   const restMs = Number(params.get('rest') ?? 1) * 60000;
   const phases = [];
   let startMs = 0;
-  for (let round = 1; round <= rounds; round++) {
+  const mode = (params.get('mode') ?? 'emom').toUpperCase();
+  if (mode === 'REST') {
+    phases.push({ phase: 'REST', round: 1, startMs, durationMs: restMs });
+    startMs = restMs;
+  }
+  for (let round = 1; mode === 'EMOM' && round <= rounds; round++) {
     phases.push({ phase: 'WORK', round, startMs, durationMs: 60000 });
     startMs += 60000;
     if (restMs > 0 && round < rounds) {
@@ -169,6 +178,7 @@ function demo(params) {
   }
   receive({
     name: 'Demo workout',
+    mode,
     status: (params.get('status') ?? 'running').toUpperCase(),
     elapsedMs: Number(params.get('t') ?? 0),
     leadInMs: Number(params.get('lead') ?? 0),

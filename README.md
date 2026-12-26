@@ -1,6 +1,6 @@
 # EMOM
 
-A native Android clock for EMOM (Every Minute On the Minute) workouts: saved timers, voice and beep cues that keep working with the screen off, custom colours, and optional casting to a TV.
+A native Android clock for EMOM (Every Minute On the Minute) workouts and for rest between sets: saved timers, voice and beep cues that keep working with the screen off, custom colours, and optional casting to a TV.
 
 ## Build
 
@@ -38,6 +38,12 @@ The app runs on Android 8.0 (API 26) and later.
 | End of the last round | Long high note, then voice: "Finished!" |
 
 Rest plays the 10 s and 3-2-1 cues only, and the countdown to get ready just the 3-2-1 notes, plus the high note when it leads back into a round. Cues follow the media volume, briefly lower other audio, and are skipped when Android refuses audio focus, for example during a call. Without an English text-to-speech voice, a beep replaces "10 seconds left" and the other cues keep only their notes.
+
+### Rest timers
+
+A timer can instead be of type "Rest timer": a single countdown of 15 seconds to 10 minutes. Start it after a set, by tapping the clock or from a headset. It begins at once, without the countdown to get ready, and also resumes at once after a pause or a call. It plays the 10 s and 3-2-1 cues, then the long note and "Rest over". The next tap or press starts it again, so there is no need to reset.
+
+Switching a timer's type keeps the settings of the other type. In code, `TimerConfig.forWorkout()` leaves out the ones that do not apply.
 
 While the clock is running, the app also streams silence. Without it, a Bluetooth link falls asleep between cues and the first note after a pause comes late.
 

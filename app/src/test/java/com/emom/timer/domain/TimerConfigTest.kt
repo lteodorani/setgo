@@ -26,7 +26,21 @@ class TimerConfigTest {
         assertEquals(10, c.prepareSeconds)
         assertEquals(true, c.headsetControls)
         assertEquals(true, c.halfwayBeep)
+        assertEquals(TimerMode.EMOM, c.mode)
         assertEquals(listOf(true, true, true), listOf(c.prepareAtStart, c.prepareAfterPause, c.prepareAfterCall))
+    }
+
+    @Test fun aRestTimerIgnoresEmomSettingsButKeepsThem() {
+        val c = TimerConfig(
+            "id", "t", rounds = 5, notes = listOf("a"), barStyle = BarStyle.SEGMENTED_RING,
+            mode = TimerMode.REST, restSeconds = 1,
+        )
+        assertEquals(5, c.normalized().rounds)
+        assertEquals(listOf("a"), c.normalized().notes)
+        assertEquals(15, c.normalized().restSeconds)
+        assertEquals(1, c.forWorkout().rounds)
+        assertEquals(BarStyle.RING, c.forWorkout().barStyle)
+        assertEquals(c.normalized().copy(mode = TimerMode.EMOM), c.copy(mode = TimerMode.EMOM).forWorkout())
     }
 
     @Test fun jsonRoundTrip() {

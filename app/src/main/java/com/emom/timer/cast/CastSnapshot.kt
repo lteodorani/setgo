@@ -4,6 +4,7 @@ import com.emom.timer.domain.BarStyle
 import com.emom.timer.data.Settings
 import com.emom.timer.domain.Phase
 import com.emom.timer.domain.Status
+import com.emom.timer.domain.TimerMode
 import com.emom.timer.domain.WorkoutState
 import com.emom.timer.data.formatHex
 import kotlinx.serialization.Serializable
@@ -13,6 +14,7 @@ import kotlinx.serialization.json.Json
 @Serializable
 data class CastSnapshot(
     val name: String,
+    val mode: TimerMode,
     val status: Status,
     val elapsedMs: Long,
     /** What is left of the countdown to get ready; elapsedMs stands still until it is over. */
@@ -41,6 +43,7 @@ data class CastSnapshot(
             val timeline = state.timeline
             return CastSnapshot(
                 name = timeline.config.name,
+                mode = timeline.config.mode,
                 status = state.status,
                 elapsedMs = state.elapsedAt(nowMs),
                 leadInMs = state.leadInAt(nowMs),

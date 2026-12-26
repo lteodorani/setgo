@@ -60,7 +60,7 @@ class WorkoutEngine(private val clock: () -> Long) {
         private set
 
     fun load(config: TimerConfig) {
-        val timeline = WorkoutTimeline(config.normalized())
+        val timeline = WorkoutTimeline(config.forWorkout())
         cues = CueSchedule.forTimeline(timeline)
         set(timeline, Status.READY, elapsedMs = 0)
         nextCue = 0
@@ -74,7 +74,7 @@ class WorkoutEngine(private val clock: () -> Long) {
      */
     fun update(config: TimerConfig) {
         val s = _state.value ?: return
-        val clean = config.normalized()
+        val clean = config.forWorkout()
         if (clean.id != s.timeline.config.id) return
         val active = s.status == Status.RUNNING || s.status == Status.PAUSED
         when {

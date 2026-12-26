@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import com.emom.timer.R
 import com.emom.timer.domain.BarStyle
 import com.emom.timer.domain.TimerConfig
+import com.emom.timer.domain.TimerMode
 import com.emom.timer.domain.WorkoutTimeline
 import com.emom.timer.ui.workout.LinearProgress
 import com.emom.timer.ui.workout.RingProgress
@@ -36,10 +37,16 @@ private val BarStyle.label: Int
 /** Progress style choice, previewed with the rounds of [config]. */
 @Composable
 fun BarStylePicker(config: TimerConfig, onChange: (BarStyle) -> Unit) = Column {
+    val shown = remember(config) { config.forWorkout() }
+    // Segments stand for rounds, which a rest timer does not have.
+    val styles = when (config.mode) {
+        TimerMode.EMOM -> BarStyle.entries
+        TimerMode.REST -> listOf(BarStyle.LINEAR, BarStyle.RING)
+    }
     SettingLabel(
         stringResource(R.string.progress_style),
         stringResource(
-            when (config.barStyle) {
+            when (shown.barStyle) {
                 BarStyle.LINEAR -> R.string.style_linear_help
                 BarStyle.SEGMENTED -> R.string.style_segmented_help
                 BarStyle.RING -> R.string.style_ring_help
@@ -48,9 +55,9 @@ fun BarStylePicker(config: TimerConfig, onChange: (BarStyle) -> Unit) = Column {
         ),
     )
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        BarStyle.entries.forEach { style ->
+        styles.forEach { style ->
             FilterChip(
-                selected = config.barStyle == style,
+                selected = shown.barStyle == style,
                 onClick = { onChange(style) },
                 label = { Text(stringResource(style.label)) },
             )
@@ -58,12 +65,12 @@ fun BarStylePicker(config: TimerConfig, onChange: (BarStyle) -> Unit) = Column {
     }
     val color = MaterialTheme.colorScheme.primary
     val track = MaterialTheme.colorScheme.surfaceVariant
-    val sample = remember(config) { WorkoutTimeline(config.normalized()) }
+    val sample = remember(config) { WorkoutTimeline(shown) }
     val elapsed = { (sample.totalMs * 0.6f).toLong() }
     val bar = Modifier.fillMaxWidth().height(24.dp)
     val ring = Modifier.size(96.dp)
     Box(Modifier.fillMaxWidth().height(112.dp), Alignment.Center) {
-        when (config.barStyle) {
+        when (shown.barStyle) {
             BarStyle.LINEAR -> LinearProgress(color, track, bar) { 0.6f }
             BarStyle.SEGMENTED -> SegmentedProgress(sample, color, track, bar, elapsed)
             BarStyle.RING -> RingProgress(color, track, ring) { 0.6f }

@@ -17,18 +17,9 @@ data class Position(val segment: Segment, val elapsedInSegmentMs: Long) {
  * see [WorkoutState.leadInAt].
  */
 class WorkoutTimeline(val config: TimerConfig) {
-    val segments: List<Segment> = buildList {
-        val workMs = config.intervalMinutes * MINUTE_MS
-        val restMs = config.restMinutes * MINUTE_MS
-        var start = 0L
-        for (round in 1..config.rounds) {
-            add(Segment(Phase.WORK, round, start, workMs))
-            start += workMs
-            if (restMs > 0 && round < config.rounds) {
-                add(Segment(Phase.REST, round, start, restMs))
-                start += restMs
-            }
-        }
+    val segments: List<Segment> = when (config.mode) {
+        TimerMode.EMOM -> emomSegments()
+        TimerMode.REST -> listOf(Segment(Phase.REST, 1, 0, config.restSeconds * 1_000L))
     }
 
     val totalMs: Long = segments.last().endMs
@@ -43,6 +34,20 @@ class WorkoutTimeline(val config: TimerConfig) {
     /** Start of [round], or null if there is no such round. */
     fun roundStartMs(round: Int): Long? =
         segments.firstOrNull { it.phase == Phase.WORK && it.round == round }?.startMs
+
+    private fun emomSegments(): List<Segment> = buildList {
+        val workMs = config.intervalMinutes * MINUTE_MS
+        val restMs = config.restMinutes * MINUTE_MS
+        var start = 0L
+        for (round in 1..config.rounds) {
+            add(Segment(Phase.WORK, round, start, workMs))
+            start += workMs
+            if (restMs > 0 && round < config.rounds) {
+                add(Segment(Phase.REST, round, start, restMs))
+                start += restMs
+            }
+        }
+    }
 
     companion object {
         const val MINUTE_MS = 60_000L

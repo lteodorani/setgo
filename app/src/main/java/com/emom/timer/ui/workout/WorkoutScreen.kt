@@ -48,6 +48,7 @@ import com.emom.timer.R
 import com.emom.timer.domain.BarStyle
 import com.emom.timer.domain.Phase
 import com.emom.timer.domain.Status
+import com.emom.timer.domain.TimerMode
 import com.emom.timer.domain.WorkoutState
 import com.emom.timer.ui.AppBar
 import com.emom.timer.ui.formatSeconds
@@ -68,6 +69,8 @@ fun WorkoutScreen(
     val running = state.status == Status.RUNNING
     KeepScreenOn(running)
     val now = rememberNow(state)
+    // A single countdown has no rounds or total worth showing next to the clock.
+    val isRestTimer = state.timeline.config.mode == TimerMode.REST
 
     Scaffold(
         topBar = { AppBar(state.timeline.config.name, onBack, appBarActions) },
@@ -85,7 +88,7 @@ fun WorkoutScreen(
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Hud(state, now)
+                        if (!isRestTimer) Hud(state, now)
                         ResetButton(actions.reset)
                     }
                 }
@@ -95,7 +98,7 @@ fun WorkoutScreen(
                     verticalArrangement = Arrangement.spacedBy(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Hud(state, now)
+                    if (!isRestTimer) Hud(state, now)
                     ClockArea(state, now, actions.toggle, Modifier.weight(1f).fillMaxWidth())
                     ResetButton(actions.reset)
                 }
@@ -163,12 +166,12 @@ private fun ClockArea(
                 if (barStyle == BarStyle.RING) RingProgress(barColor, track, ring, progress)
                 else SegmentedRingProgress(timeline, barColor, track, ring) { state.elapsedAt(now.value) }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    PhaseLabel(state.status, segment.phase)
+                    PhaseLabel(state, segment.phase)
                     ClockText(state, now, side * 0.76f, side * 0.4f, paused)
                 }
             }
         } else {
-            PhaseLabel(state.status, segment.phase)
+            PhaseLabel(state, segment.phase)
             BoxWithConstraints(Modifier.weight(1f, fill = false).fillMaxWidth(), Alignment.Center) {
                 ClockText(state, now, maxWidth, maxHeight, paused)
             }
@@ -194,7 +197,9 @@ private fun ClockArea(
                     Status.READY -> R.string.tap_to_start
                     Status.RUNNING -> R.string.tap_to_pause
                     Status.PAUSED -> R.string.tap_to_resume
-                    Status.FINISHED -> R.string.tap_to_restart
+                    Status.FINISHED ->
+                        if (timeline.config.mode == TimerMode.REST) R.string.tap_to_rest_again
+                        else R.string.tap_to_restart
                 },
             ),
             color = colors.onSurfaceVariant,
@@ -212,11 +217,13 @@ private fun phaseColor(phase: Phase): Color = when (phase) {
 private fun dimIf(paused: Boolean) = if (paused) 0.4f else 1f
 
 @Composable
-private fun PhaseLabel(status: Status, phase: Phase) {
+private fun PhaseLabel(state: WorkoutState, phase: Phase) {
+    val status = state.status
+    val isRestTimer = state.timeline.config.mode == TimerMode.REST
     val text = when (status) {
         Status.READY -> R.string.ready
         Status.PAUSED -> R.string.paused
-        Status.FINISHED -> R.string.finished
+        Status.FINISHED -> if (isRestTimer) R.string.rest_over else R.string.finished
         Status.RUNNING -> when (phase) {
             Phase.PREPARE -> R.string.phase_prepare
             Phase.WORK -> R.string.phase_work

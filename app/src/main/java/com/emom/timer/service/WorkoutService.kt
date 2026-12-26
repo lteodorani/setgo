@@ -20,6 +20,7 @@ import com.emom.timer.audio.SilentOutput
 import com.emom.timer.domain.Phase
 import com.emom.timer.domain.Segment
 import com.emom.timer.domain.Status
+import com.emom.timer.domain.TimerMode
 import com.emom.timer.domain.WorkoutState
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -181,8 +182,9 @@ class WorkoutService : LifecycleService() {
 
         val position = state.positionAt(SystemClock.elapsedRealtime())
         val running = state.status == Status.RUNNING
+        val resting = state.timeline.config.mode == TimerMode.REST
         val phase = when {
-            state.status == Status.FINISHED -> R.string.finished
+            state.status == Status.FINISHED -> if (resting) R.string.rest_over else R.string.finished
             state.status == Status.READY -> R.string.ready
             !running -> R.string.paused
             else -> when (position.segment.phase) {
@@ -197,7 +199,7 @@ class WorkoutService : LifecycleService() {
             state.timeline.config.rounds,
         )
         builder.setContentTitle(state.timeline.config.name)
-            .setContentText("$round · ${getString(phase)}")
+            .setContentText(if (resting) getString(phase) else "$round · ${getString(phase)}")
         val idle = state.status == Status.READY || state.status == Status.FINISHED
         val toggle = if (running) R.string.pause else if (idle) R.string.start else R.string.resume
         builder.addAction(

@@ -29,6 +29,7 @@ class CastSnapshotTest {
         val json = Json.parseToJsonElement(snapshot(config, 80_000).toJson()).jsonObject
         fun text(key: String) = json.getValue(key).jsonPrimitive.content
         assertEquals("Legs", text("name"))
+        assertEquals("EMOM", text("mode"))
         assertEquals("RUNNING", text("status"))
         assertEquals("70000", text("elapsedMs"))
         assertEquals("0", text("leadInMs"))

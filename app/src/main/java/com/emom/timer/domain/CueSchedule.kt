@@ -8,6 +8,9 @@ sealed interface Cue {
     data class Countdown(val secondsLeft: Int) : Cue
     data object Finished : Cue
 
+    /** Ends a rest timer. */
+    data object RestOver : Cue
+
     /** Ends a countdown to get ready that leads back into the middle of a round. */
     data object Go : Cue
 }
@@ -18,6 +21,7 @@ object CueSchedule {
     /** All cues of the workout in time order. Rest has no midpoint beep. */
     fun forTimeline(timeline: WorkoutTimeline): List<TimedCue> = buildList {
         val midpoint = Cue.Midpoint(timeline.config.halfwayBeep, timeline.config.halfwayVoice)
+        val end = if (timeline.config.mode == TimerMode.REST) Cue.RestOver else Cue.Finished
         for (segment in timeline.segments) {
             if (segment.phase == Phase.WORK) {
                 add(TimedCue(segment.startMs, Cue.RoundStart(segment.round)))
@@ -28,6 +32,6 @@ object CueSchedule {
                 add(TimedCue(segment.endMs - seconds * 1_000L, Cue.Countdown(seconds)))
             }
         }
-        add(TimedCue(timeline.totalMs, Cue.Finished))
+        add(TimedCue(timeline.totalMs, end))
     }
 }

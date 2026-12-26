@@ -28,9 +28,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.emom.timer.R
 import com.emom.timer.domain.TimerConfig
+import com.emom.timer.domain.TimerMode
 import com.emom.timer.ui.AppBar
 import com.emom.timer.ui.Confirm
 import com.emom.timer.ui.IconAction
+import com.emom.timer.ui.formatSeconds
 
 @Composable
 fun TimerListScreen(
@@ -121,7 +123,9 @@ private fun TimerCard(
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                if (timer.restMinutes == 0) {
+                if (timer.mode == TimerMode.REST) {
+                    stringResource(R.string.mode_rest)
+                } else if (timer.restMinutes == 0) {
                     stringResource(R.string.summary, timer.rounds, timer.intervalMinutes)
                 } else {
                     stringResource(
@@ -134,6 +138,7 @@ private fun TimerCard(
             )
             Text(
                 if (isActive) stringResource(R.string.workout_in_progress)
+                else if (timer.mode == TimerMode.REST) formatSeconds(timer.restSeconds.toLong())
                 else stringResource(R.string.total_minutes, timer.totalMinutes),
                 color = if (isActive) MaterialTheme.colorScheme.primary
                 else MaterialTheme.colorScheme.onSurfaceVariant,

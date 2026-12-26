@@ -265,6 +265,37 @@ class WorkoutEngineTest {
         assertEquals(listOf(Cue.TenSecondsLeft), runFor(20_000))
     }
 
+    private val restCues = listOf(
+        Cue.TenSecondsLeft, Cue.Countdown(3), Cue.Countdown(2), Cue.Countdown(1), Cue.RestOver,
+    )
+
+    @Test fun aRestTimerStartsAtOnceAndAgainAfterEachSet() {
+        engine.load(TimerConfig("id", "t", mode = TimerMode.REST, restSeconds = 90))
+        repeat(2) {
+            engine.start()
+            assertEquals(0, leadIn)
+            assertEquals(restCues, runFor(90_000))
+            assertEquals(Status.FINISHED, status)
+            now += 45_000
+        }
+    }
+
+    @Test fun aRestTimerResumesWithoutACountdown() {
+        engine.load(TimerConfig("id", "t", mode = TimerMode.REST, restSeconds = 60))
+        engine.start()
+        runFor(20_000)
+        engine.pause()
+        now += 5_000
+        engine.start()
+        runFor(10_000)
+        engine.onCallStarted()
+        now += 30_000
+        engine.onCallEnded()
+        assertEquals(0, leadIn)
+        assertEquals(30_000, elapsed)
+        assertEquals(restCues, runFor(30_000))
+    }
+
     @Test fun unloadDropsTheWorkout() {
         load()
         startRounds()
